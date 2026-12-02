@@ -388,10 +388,14 @@ function cleanFlomoCard(rawCard) {
   for (const rawLine of lines) {
     const trimmed = rawLine.trim();
 
-    // 提取显式写的「标题：xxx」
-    const titleMatch = trimmed.match(/^标题[：:]\s*(.+)$/);
+    // 清理行内标签后再检查是否包含「标题：xxx」（兼容 `标题：xxx`、`**标题：xxx**`、`**标题**：xxx` 以及跟在 #tag 同一行的写法）
+    const withoutTags = trimmed
+      .replace(/(?:^|\s)#[^\s#]+(?=\s|$)/g, ' ')
+      .trim();
+    const unbolded = withoutTags.replace(/^\*\*|\*\*$/g, '').trim();
+    const titleMatch = unbolded.match(/^(?:\*\*)?标题(?:\*\*)?[：:]\s*(.+)$/);
     if (titleMatch && !explicitTitle) {
-      explicitTitle = titleMatch[1].trim();
+      explicitTitle = titleMatch[1].replace(/^\*\*|\*\*$/g, '').trim();
       continue;
     }
 
