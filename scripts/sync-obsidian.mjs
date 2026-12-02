@@ -254,8 +254,16 @@ function syncBookshelf() {
   const shelfData = yaml.load(fs.readFileSync(shelfPath, 'utf8')) || { books: [] };
   const existingBooks = Array.isArray(shelfData.books) ? shelfData.books : [];
 
+  // 构建当前书架白名单匹配集（用于首次自动初始化 `珍藏: true`，其余书籍初始化为 `珍藏: false`）
+  const whitelistKeys = new Set();
+  for (const b of existingBooks) {
+    if (b.wereadMatch) whitelistKeys.add(String(b.wereadMatch).trim());
+    if (b.title) whitelistKeys.add(String(b.title).trim());
+  }
+
   const wereadMap = new Map();
   const taggedBooks = [];
+  let propInitialized = 0;
 
   for (const entry of fs.readdirSync(wereadDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -263,9 +271,22 @@ function syncBookshelf() {
     const mdFile = fs.readdirSync(subDir).find((f) => f.endsWith('.md'));
     if (!mdFile) continue;
 
-    const raw = fs.readFileSync(path.join(subDir, mdFile), 'utf8');
+    const mdPath = path.join(subDir, mdFile);
+    let raw = fs.readFileSync(mdPath, 'utf8');
     const { data, body } = parseFrontmatter(raw);
     const title = String(data.title || entry.name).trim();
+
+    // 为尚未包含 `珍藏` 属性的微信读书笔记自动补上开关（白名单 8 本默认 true，其余 false），不覆盖已有值
+    if (!Object.prototype.hasOwnProperty.call(data, '珍藏')) {
+      const defaultVal = whitelistKeys.has(title) || whitelistKeys.has(entry.name);
+      const fmMatch = raw.match(/^(---\r?\n[\s\S]*?)(\r?\n---\r?\n?[\s\S]*)$/);
+      if (fmMatch) {
+        const updatedRaw = `${fmMatch[1]}\n珍藏: ${defaultVal ? 'true' : 'false'}${fmMatch[2]}`;
+        fs.writeFileSync(mdPath, updatedRaw, 'utf8');
+        data['珍藏'] = defaultVal;
+        propInitialized += 1;
+      }
+    }
     const pcUrl = body.match(/PC地址：\s*(https?:\/\/\S+)/)?.[1]?.trim() || '';
     const rawCat = body.match(/分类：\s*([^\n]+)/)?.[1]?.trim() || '';
     const shortCat = rawCat ? rawCat.split('-')[0].slice(0, 2) : '阅读';
