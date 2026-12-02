@@ -191,43 +191,56 @@ function syncWeekly() {
 }
 
 function syncEssays() {
-  if (!fs.existsSync(ESSAYS_SRC)) return;
+  // 遵循 FLO.W Obsidian 扁平目录规范：扫描 笔记/{Idea,Exp,How,Ref,Ask,Log} 下的公开笔记（不强制新建子目录）
+  const noteDirs = ['Idea', 'Exp', 'How', 'Ref', 'Ask', 'Log'].map((d) =>
+    path.join(VAULT_PATH, '笔记', d)
+  );
+  // 兼容旧路径（如果存在）
+  if (fs.existsSync(ESSAYS_SRC)) noteDirs.push(ESSAYS_SRC);
+
   fs.mkdirSync(ESSAYS_OUT, { recursive: true });
-  const files = fs.readdirSync(ESSAYS_SRC).filter((f) => f.endsWith('.md'));
   let count = 0;
 
-  for (const file of files) {
-    const fullPath = path.join(ESSAYS_SRC, file);
-    const raw = fs.readFileSync(fullPath, 'utf8');
-    const { data, body } = parseFrontmatter(raw);
+  for (const dir of noteDirs) {
+    if (!fs.existsSync(dir)) continue;
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md'));
 
-    if (data['状态'] !== '已发布' && data['公开'] !== true) continue;
+    for (const file of files) {
+      const fullPath = path.join(dir, file);
+      const raw = fs.readFileSync(fullPath, 'utf8');
+      const { data, body } = parseFrontmatter(raw);
 
-    const slug =
-      String(data['slug'] || file.replace(/\.md$/, ''))
+      // 仅同步显式标记 `公开: true` 的笔记，防止私人日记或个人档案误发
+      const isPublic = data['公开'] === true || data['公开'] === 'true';
+      if (!isPublic) continue;
+
+      const rawName = file.replace(/\.md$/, '');
+      const slug = String(data['slug'] || rawName)
         .trim()
         .toLowerCase()
-        .replace(/\s+/g, '-');
-    const title = String(data['title'] || data['标题'] || file.replace(/\.md$/, '')).trim();
-    const stat = fs.statSync(fullPath);
-    const date =
-      formatDateValue(data['date'] || data['发布日期'] || data['生成日期']) ||
-      stat.mtime.toISOString().slice(0, 10);
-    const category = data['分类'] === '阅读与人' ? '阅读与人' : '随笔观察';
-    const cleanedBody = cleanBody(body, slug);
-    const summary = String(data['summary'] || data['摘要'] || extractSummary(cleanedBody, title));
+        .replace(/[^\p{L}\p{N}-]+/gu, '-')
+        .replace(/^-+|-+$/g, '');
+      const title = String(data['title'] || data['标题'] || rawName).trim();
+      const stat = fs.statSync(fullPath);
+      const date =
+        formatDateValue(data['date'] || data['发布日期'] || data['生成日期']) ||
+        stat.mtime.toISOString().slice(0, 10);
+      const category = data['分类'] === '阅读与人' ? '阅读与人' : '随笔观察';
+      const cleanedBody = cleanBody(body, slug);
+      const summary = String(data['summary'] || data['摘要'] || extractSummary(cleanedBody, title));
 
-    const frontmatter = {
-      title,
-      date,
-      category,
-      summary,
-      featured: Boolean(data['精选'] || data['featured']),
-    };
+      const frontmatter = {
+        title,
+        date,
+        category,
+        summary,
+        featured: Boolean(data['精选'] || data['featured']),
+      };
 
-    const output = `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trim()}\n---\n\n${cleanedBody}`;
-    fs.writeFileSync(path.join(ESSAYS_OUT, `${slug}.md`), output, 'utf8');
-    count += 1;
+      const output = `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trim()}\n---\n\n${cleanedBody}`;
+      fs.writeFileSync(path.join(ESSAYS_OUT, `${slug}.md`), output, 'utf8');
+      count += 1;
+    }
   }
 
   console.log(`[完成] 已同步 ${count} 篇随笔到 src/content/essays/`);
