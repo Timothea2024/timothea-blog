@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
 
 export default defineConfig({
-  site: process.env.CF_PAGES_URL || 'http://localhost:4321',
+  site: process.env.SITE_URL || 'https://timothea-blog.yang475409846.workers.dev',
   integrations: [sitemap()],
   vite: {
     plugins: [tailwindcss()],
