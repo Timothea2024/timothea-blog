@@ -1,0 +1,93 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllUnifiedPosts, formatDate } from '../../lib/site';
+
+const { essayPosts } = await getAllUnifiedPosts();
+const categories = ['全部', '随笔观察', '阅读与人'];
+---
+
+<BaseLayout title="随笔" description="走路、读书与做事时停下来的念头，不急着下结论。">
+  <header class="mb-8 border-b border-[var(--border)] pb-6">
+    <h1 class="text-2xl font-semibold tracking-tight">随笔</h1>
+    <p class="mt-2.5 text-sm leading-relaxed text-[var(--text-muted)]">
+      走路、读书和做事时停下来的念头，把值得留下的慢慢写出来。
+    </p>
+    <div class="mt-5 flex flex-wrap gap-2" id="category-tabs">
+      {categories.map((cat, idx) => (
+        <button
+          type="button"
+          data-cat={cat}
+          class:list={[
+            'cat-tab rounded-full border px-3.5 py-1 text-xs transition-colors cursor-pointer',
+            idx === 0
+              ? 'border-[var(--text)] bg-[var(--text)] text-[var(--bg)] font-medium'
+              : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text)]',
+          ]}
+        >
+          {cat}
+        </button>
+      ))}
+    </div>
+  </header>
+
+  {essayPosts.length === 0 ? (
+    <p class="py-12 text-center text-sm text-[var(--text-faint)]">
+      还没有随笔，在 src/content/essays/ 放一篇 Markdown 就会自动出现在这里。
+    </p>
+  ) : (
+    <ul class="divide-y divide-[var(--border)]" id="essay-list">
+      {essayPosts.map((post) => (
+        <li data-category={post.category}>
+          <a href={post.href} class="group block py-5">
+            <div class="flex items-baseline justify-between gap-4">
+              <div class="flex items-baseline gap-2.5 min-w-0">
+                <span class="flex-none rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]">
+                  {post.category}
+                </span>
+                <h2 class="text-base font-medium text-[var(--text)] group-hover:underline underline-offset-4 truncate">
+                  {post.title}
+                </h2>
+              </div>
+              <time class="flex-none font-mono-num text-xs text-[var(--text-faint)]">
+                {formatDate(post.date)}
+              </time>
+            </div>
+            <p class="mt-2 text-sm leading-relaxed text-[var(--text-muted)] line-clamp-2">
+              {post.summary}
+            </p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )}
+
+  <script is:inline>
+    (() => {
+      const tabs = document.querySelectorAll('.cat-tab');
+      const items = document.querySelectorAll('#essay-list > li');
+      const selectCat = (cat) => {
+        tabs.forEach((btn) => {
+          const active = btn.dataset.cat === cat;
+          btn.classList.toggle('border-[var(--text)]', active);
+          btn.classList.toggle('bg-[var(--text)]', active);
+          btn.classList.toggle('text-[var(--bg)]', active);
+          btn.classList.toggle('font-medium', active);
+          btn.classList.toggle('border-[var(--border)]', !active);
+          btn.classList.toggle('bg-[var(--bg-card)]', !active);
+          btn.classList.toggle('text-[var(--text-muted)]', !active);
+        });
+        items.forEach((li) => {
+          li.style.display = cat === '全部' || li.dataset.category === cat ? '' : 'none';
+        });
+      };
+
+      const params = new URLSearchParams(window.location.search);
+      const initial = params.get('category');
+      if (initial) selectCat(initial);
+
+      tabs.forEach((btn) => {
+        btn.addEventListener('click', () => selectCat(btn.dataset.cat || '全部'));
+      });
+    })();
+  </script>
+</BaseLayout>

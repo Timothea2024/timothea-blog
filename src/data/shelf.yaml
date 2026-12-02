@@ -1,0 +1,83 @@
+# 05 珍藏书架（精选白名单 + 支持 Obsidian 微信读书笔记加「珍藏: true」自动同步）
+# 运行 npm run sync 时，脚本会自动从 外部同步/微信读书/ 同步封面、作者、阅读时长与进度，并保留你手写的 note
+books:
+  - title: 萨莉亚经营术
+    wereadMatch: 萨莉亚经营术：年客流量2亿人次的奥秘
+    author: 【日】堀埜一成
+    year: '2026'
+    category: 经营
+    status: 已读完
+    readingTime: 4小时42分钟
+    note: 便宜背后是一件件具体的现场改善：不管怎么样，先从了解现场开始。
+    cover: https://cdn.weread.qq.com/weread/cover/64/cpplatform_cvmhmmekxox2etdq3qxupa/t6_cpplatform_cvmhmmekxox2etdq3qxupa1786939546.jpg
+    url: https://weread.qq.com/web/reader/30d32300813abbea0g01385c
+  - title: 我还能看到多少次满月升起
+    wereadMatch: 我还能看到多少次满月升起
+    author: 【日】 坂本龙一
+    year: '2026'
+    category: 传记
+    status: 已读完
+    readingTime: 6小时24分钟
+    note: 学了很久怎么控制钢琴，后来慢慢学着听见音乐之外的声音。
+    cover: https://cdn.weread.qq.com/weread/cover/29/cpplatform_6vggehychiahchtyv7b5md/t6_cpplatform_6vggehychiahchtyv7b5md1703151401.jpg
+    url: https://weread.qq.com/web/reader/79432840813ab8684g019b84
+  - title: 谁来决定吃什么
+    wereadMatch: 谁来决定吃什么
+    author: 陈宇慧
+    year: '2026'
+    category: 生活
+    status: 已读完
+    readingTime: 5小时15分钟
+    note: 下厨是微小的创作，好好吃饭，比什么都重要。
+    cover: https://cdn.weread.qq.com/weread/cover/96/cpplatform_fahrw1dykdfmbumbd8xgga/t6_cpplatform_fahrw1dykdfmbumbd8xgga1757486462.jpg
+    url: https://weread.qq.com/web/reader/3f032960813aba67eg0172dd
+  - title: 姥姥语录
+    wereadMatch: 姥姥语录
+    author: 倪萍
+    year: '2026'
+    category: 随笔
+    status: 已读完
+    readingTime: 5小时6分钟
+    note: 没上过学，可说出来的话，比很多读过书的人都结实。
+    cover: https://cdn.weread.qq.com/weread/cover/60/YueWen_857390/t6_YueWen_857390.jpg
+    url: https://weread.qq.com/web/reader/c56323d05d152ec56b56a55
+  - title: 也许你该找个人聊聊
+    wereadMatch: 也许你该找个人聊聊
+    author: 洛莉·戈特利布
+    year: '2026'
+    category: 心理
+    status: 在读 38%
+    readingTime: 4小时43分钟
+    note: 我们不是不会难受，是习惯了不在人前难受。
+    cover: https://cdn.weread.qq.com/weread/cover/63/YueWen_40726710/t6_YueWen_40726710.jpg
+    url: https://weread.qq.com/web/reader/16832d80726d70b6168b11e
+  - title: 写作是门手艺
+    wereadMatch: 写作是门手艺
+    author: 刘军强
+    year: '2026'
+    category: 写作
+    status: 在读 19%
+    readingTime: 2小时7分钟
+    note: 好的文字像窗户上的透明玻璃，先让读的人看见那件事。
+    cover: https://cdn.weread.qq.com/weread/cover/26/cpplatform_1sihztdys5mvqdsaviwubl/t6_cpplatform_1sihztdys5mvqdsaviwubl1769653383.jpg
+    url: https://weread.qq.com/web/reader/82332980813abb242g017d6d
+  - title: 少有人走的路
+    wereadMatch: 少有人走的路：心智成熟的旅程
+    author: M.斯科特·派克
+    year: '2026'
+    category: 成长
+    status: 在读 17%
+    readingTime: 1小时40分钟
+    note: 手里已经有一张地图，和愿意继续修订它，是两件不同的事。
+    cover: https://wfqqreader-1252317822.image.myqcloud.com/cover/862/33800862/t6_33800862.jpg
+    url: https://weread.qq.com/web/reader/6fa32ab07203c29e6fa3a18
+  - title: 投资最重要的事
+    wereadMatch: 投资最重要的事（全新升级版）
+    author: 霍华德·马克斯
+    year: '2026'
+    category: 理财
+    status: 在读 5%
+    readingTime: 0小时14分钟
+    note: 你的思维模式，决定了你能走多远，也决定了你最终停在哪里。
+    cover: https://wfqqreader-1252317822.image.myqcloud.com/cover/469/934469/t6_934469.jpg
+    url: https://weread.qq.com/web/reader/e59329905e4245e59ebd7e1

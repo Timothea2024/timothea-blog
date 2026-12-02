@@ -1,0 +1,137 @@
+---
+import type { BookItem } from '../lib/site';
+
+interface Props {
+  books: BookItem[];
+}
+
+const { books } = Astro.props;
+---
+
+<div class="bookshelf-widget">
+  <div class="flex gap-3.5 overflow-x-auto pb-3 pt-1 no-scrollbar snap-x">
+    {books.map((book, idx) => {
+      const code = `NO.${String(idx + 1).padStart(3, '0')}`;
+      return (
+        <button
+          type="button"
+          data-book-index={idx}
+          data-book-title={book.title}
+          data-book-author={book.author}
+          data-book-year={book.year}
+          data-book-status={book.status || ''}
+          data-book-time={book.readingTime || ''}
+          data-book-note={book.note}
+          data-book-url={book.url || ''}
+          class:list={[
+            'book-spine group flex-none w-[124px] snap-start rounded-xl border p-2.5 text-left transition-all duration-200 cursor-pointer flex flex-col justify-between',
+            idx === 0
+              ? 'border-[var(--text)] bg-[var(--bg-card)] shadow-sm'
+              : 'border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] hover:-translate-y-0.5',
+          ]}
+        >
+          <div class="flex items-center justify-between font-mono-num text-[10px] text-[var(--text-faint)] mb-2">
+            <span>{code}</span>
+            <span>{book.category}</span>
+          </div>
+
+          {book.cover ? (
+            <div class="relative aspect-[3/4] w-full overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]">
+              <img
+                src={book.cover}
+                alt={book.title}
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            </div>
+          ) : (
+            <div class="flex aspect-[3/4] w-full items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-2 text-center text-xs font-medium text-[var(--text)]">
+              {book.title}
+            </div>
+          )}
+
+          <div class="mt-2.5">
+            <div class="truncate text-xs font-medium text-[var(--text)]">{book.title}</div>
+            <div class="mt-0.5 truncate text-[10px] text-[var(--text-faint)]">
+              {book.status || book.year}
+              {book.readingTime ? ` · ${book.readingTime}` : ''}
+            </div>
+          </div>
+        </button>
+      );
+    })}
+  </div>
+
+  {books[0] && (
+    <div
+      id="bookshelf-preview"
+      class="mt-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-xs flex flex-col gap-1.5"
+    >
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <span id="bp-title" class="font-medium text-[var(--text)]">{books[0].title}</span>
+          <span id="bp-meta" class="ml-2 text-[var(--text-faint)]">
+            {books[0].author}
+            {books[0].status ? ` · ${books[0].status}` : ''}
+            {books[0].readingTime ? ` · 读了 ${books[0].readingTime}` : ''}
+          </span>
+        </div>
+        <a
+          id="bp-url"
+          href={books[0].url || '#bookshelf'}
+          target="_blank"
+          rel="noopener noreferrer"
+          class:list={[
+            'text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors',
+            books[0].url ? '' : 'hidden',
+          ]}
+        >
+          微信读书 ↗
+        </a>
+      </div>
+      <p id="bp-note" class="text-[var(--text-muted)] leading-relaxed">{books[0].note}</p>
+    </div>
+  )}
+</div>
+
+<script is:inline>
+  (() => {
+    const spines = document.querySelectorAll('.book-spine');
+    const titleEl = document.getElementById('bp-title');
+    const metaEl = document.getElementById('bp-meta');
+    const noteEl = document.getElementById('bp-note');
+    const urlEl = document.getElementById('bp-url');
+
+    const activate = (el) => {
+      spines.forEach((s) => {
+        s.classList.remove('border-[var(--text)]', 'shadow-sm');
+        s.classList.add('border-[var(--border)]');
+      });
+      el.classList.remove('border-[var(--border)]');
+      el.classList.add('border-[var(--text)]', 'shadow-sm');
+
+      if (titleEl) titleEl.textContent = el.dataset.bookTitle || '';
+      if (metaEl) {
+        const parts = [el.dataset.bookAuthor];
+        if (el.dataset.bookStatus) parts.push(el.dataset.bookStatus);
+        if (el.dataset.bookTime) parts.push(`读了 ${el.dataset.bookTime}`);
+        metaEl.textContent = parts.filter(Boolean).join(' · ');
+      }
+      if (noteEl) noteEl.textContent = el.dataset.bookNote || '';
+      if (urlEl) {
+        if (el.dataset.bookUrl) {
+          urlEl.href = el.dataset.bookUrl;
+          urlEl.classList.remove('hidden');
+        } else {
+          urlEl.classList.add('hidden');
+        }
+      }
+    };
+
+    spines.forEach((el) => {
+      el.addEventListener('click', () => activate(el));
+      el.addEventListener('mouseenter', () => activate(el));
+    });
+  })();
+</script>

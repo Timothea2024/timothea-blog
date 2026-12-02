@@ -1,0 +1,337 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import yaml from 'js-yaml';
+
+const DEFAULT_VAULT = path.join(
+  os.homedir(),
+  'Library/Mobile Documents/iCloud~md~obsidian/Documents/Timothea的数字花园'
+);
+
+const VAULT_PATH = process.env.OBSIDIAN_VAULT || DEFAULT_VAULT;
+const WEEKLY_SRC = path.join(VAULT_PATH, '笔记/Ref/周刊');
+const ESSAYS_SRC = path.join(VAULT_PATH, '笔记/写作/随笔');
+
+const PROJECT_ROOT = process.cwd();
+const WEEKLY_OUT = path.join(PROJECT_ROOT, 'src/content/weekly');
+const ESSAYS_OUT = path.join(PROJECT_ROOT, 'src/content/essays');
+const IMAGES_OUT = path.join(PROJECT_ROOT, 'public/images/weekly');
+
+// 早期未写日期字段的期数兜底日期（可按实际发布日微调）
+const DATE_OVERRIDES = {
+  'Vol.01': '2026-01-18',
+  'Vol.02': '2026-01-25',
+  'Vol.03': '2026-09-27',
+  'Vol.04': '2026-10-06',
+};
+
+// 默认推送到首页「02 精选」的期数（如果在 Obsidian 笔记中加了 `精选: true` 也会自动入选）
+const DEFAULT_FEATURED = new Set(['Vol.10', 'Vol.08', 'Vol.06', 'Vol.04']);
+
+function parseFrontmatter(raw) {
+  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!match) return { data: {}, body: raw };
+  try {
+    const data = yaml.load(match[1]) || {};
+    return { data, body: match[2] };
+  } catch {
+    return { data: {}, body: match[2] };
+  }
+}
+
+function cleanBody(body, volSlug) {
+  let text = body.replace(/\u00a0/g, ' ').replace(/\r\n/g, '\n');
+
+  // 1. 截断内部附注（如 Vol.09 末尾的“本期取材与缺口（内部附注，发布前删除）”）
+  text = text.replace(/\n---\s*\n+##\s*本期取材与缺口[\s\S]*$/m, '');
+  text = text.replace(/\n##\s*本期取材与缺口[\s\S]*$/m, '');
+  text = text.replace(/\n##\s*[^\n]*内部附注[\s\S]*$/m, '');
+
+  // 2. 移除正文开头的重复 H1 标题和多余分割线
+  text = text.replace(/^\s*#\s+[^\n]+\n+/, '');
+  text = text.replace(/^\s*---\s*\n+/, '');
+
+  // 3. 清理微信复制残留的 1x1 透明 SVG 占位图
+  text = text.replace(/^\s*!\[[^\]]*\]\(data:image\/svg\+xml,[^)]+\)\s*$/gm, '');
+
+  // 4. 规范早期未加 ## 的栏目行和结语行
+  text = text.replace(
+    /^(?:[一二三四]、)?(【[人事物书]】[^\n]+)$/gm,
+    '## $1'
+  );
+  text = text.replace(/^结语\s*$/gm, '## 结语');
+
+  // 5. 处理 Obsidian 本地图片语法 ![[xxx.png]]
+  text = text.replace(/!\[\[([^\]]+)\]\]/g, (full, filename) => {
+    const cleanName = filename.split('|')[0].trim();
+    const candidateDirs = [
+      path.join(VAULT_PATH, '附件'),
+      path.join(VAULT_PATH, 'Assets'),
+      path.join(VAULT_PATH, 'attachments'),
+      WEEKLY_SRC,
+    ];
+    for (const dir of candidateDirs) {
+      const srcImg = path.join(dir, cleanName);
+      if (fs.existsSync(srcImg)) {
+        const destDir = path.join(IMAGES_OUT, volSlug);
+        fs.mkdirSync(destDir, { recursive: true });
+        fs.copyFileSync(srcImg, path.join(destDir, cleanName));
+        return `![${cleanName}](/images/weekly/${volSlug}/${encodeURIComponent(cleanName)})`;
+      }
+    }
+    console.warn(`[提示] ${volSlug} 中未找到本地图片 ${cleanName}，已自动省略`);
+    return '';
+  });
+
+  // 6. 收拢多余空行
+  text = text.replace(/\n{3,}/g, '\n\n').trim();
+  return text + '\n';
+}
+
+function extractSummary(body, fallbackTitle) {
+  const lines = body
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  for (const line of lines) {
+    if (
+      line.startsWith('#') ||
+      line.startsWith('>') ||
+      line.startsWith('---') ||
+      line.startsWith('![') ||
+      line.includes('欢迎你关注我的周刊') ||
+      line.includes('世界很喧嚣') ||
+      line.includes('《这世界》是我的一份观察笔记') ||
+      line.includes('即使世界变幻莫测')
+    ) {
+      continue;
+    }
+    const plain = line
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[*_`🕸️]/g, '')
+      .trim();
+    if (plain.length >= 18) {
+      return plain.length > 90 ? plain.slice(0, 88) + '…' : plain;
+    }
+  }
+  return fallbackTitle;
+}
+
+function extractTitle(filename, rawBody, vol) {
+  const h1 = rawBody.match(/^\s*#\s+(.+)$/m)?.[1]?.trim();
+  const base = h1 || filename.replace(/\.md$/, '');
+  const split = base.split(/[：:]/);
+  if (split.length > 1) {
+    return split.slice(1).join('：').trim();
+  }
+  return base.replace(vol, '').replace(/《这世界周刊》/, '').trim();
+}
+
+function formatDateValue(val) {
+  if (!val) return null;
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    return val.toISOString().slice(0, 10);
+  }
+  const str = String(val).trim();
+  const match = str.match(/\d{4}-\d{2}-\d{2}/);
+  return match ? match[0] : null;
+}
+
+function syncWeekly() {
+  if (!fs.existsSync(WEEKLY_SRC)) {
+    console.log(`[跳过] 未找到 Obsidian 周刊目录: ${WEEKLY_SRC}`);
+    return;
+  }
+
+  fs.mkdirSync(WEEKLY_OUT, { recursive: true });
+  const files = fs.readdirSync(WEEKLY_SRC).filter((f) => f.endsWith('.md'));
+  let count = 0;
+
+  for (const file of files) {
+    const fullPath = path.join(WEEKLY_SRC, file);
+    const raw = fs.readFileSync(fullPath, 'utf8');
+    const { data, body } = parseFrontmatter(raw);
+
+    if (data['状态'] !== '已发布') continue;
+
+    const vol = String(data['期数'] || '').trim() || (file.match(/Vol\.\d+/i)?.[0] ?? '');
+    if (!vol) continue;
+
+    const slug = vol.toLowerCase().replace('.', '-');
+    const title = extractTitle(file, body, vol);
+    const stat = fs.statSync(fullPath);
+    const date =
+      formatDateValue(data['发布日期']) ||
+      formatDateValue(data['润色日期']) ||
+      formatDateValue(data['生成日期']) ||
+      DATE_OVERRIDES[vol] ||
+      stat.mtime.toISOString().slice(0, 10);
+
+    const cleanedBody = cleanBody(body, slug);
+    const summary = data['摘要']
+      ? String(data['摘要']).trim()
+      : extractSummary(cleanedBody, title);
+
+    const frontmatter = {
+      vol,
+      title,
+      date,
+      summary,
+      ...(data['栏目数量'] ? { meta: String(data['栏目数量']).trim() } : {}),
+      featured: Boolean(data['精选'] ?? DEFAULT_FEATURED.has(vol)),
+    };
+
+    const output = `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trim()}\n---\n\n${cleanedBody}`;
+    fs.writeFileSync(path.join(WEEKLY_OUT, `${slug}.md`), output, 'utf8');
+    count += 1;
+  }
+
+  console.log(`[完成] 已同步 ${count} 期《这世界周刊》到 src/content/weekly/`);
+}
+
+function syncEssays() {
+  if (!fs.existsSync(ESSAYS_SRC)) return;
+  fs.mkdirSync(ESSAYS_OUT, { recursive: true });
+  const files = fs.readdirSync(ESSAYS_SRC).filter((f) => f.endsWith('.md'));
+  let count = 0;
+
+  for (const file of files) {
+    const fullPath = path.join(ESSAYS_SRC, file);
+    const raw = fs.readFileSync(fullPath, 'utf8');
+    const { data, body } = parseFrontmatter(raw);
+
+    if (data['状态'] !== '已发布' && data['公开'] !== true) continue;
+
+    const slug =
+      String(data['slug'] || file.replace(/\.md$/, ''))
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '-');
+    const title = String(data['title'] || data['标题'] || file.replace(/\.md$/, '')).trim();
+    const stat = fs.statSync(fullPath);
+    const date =
+      formatDateValue(data['date'] || data['发布日期'] || data['生成日期']) ||
+      stat.mtime.toISOString().slice(0, 10);
+    const category = data['分类'] === '阅读与人' ? '阅读与人' : '随笔观察';
+    const cleanedBody = cleanBody(body, slug);
+    const summary = String(data['summary'] || data['摘要'] || extractSummary(cleanedBody, title));
+
+    const frontmatter = {
+      title,
+      date,
+      category,
+      summary,
+      featured: Boolean(data['精选'] || data['featured']),
+    };
+
+    const output = `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trim()}\n---\n\n${cleanedBody}`;
+    fs.writeFileSync(path.join(ESSAYS_OUT, `${slug}.md`), output, 'utf8');
+    count += 1;
+  }
+
+  console.log(`[完成] 已同步 ${count} 篇随笔到 src/content/essays/`);
+}
+
+function syncBookshelf() {
+  const wereadDir = path.join(VAULT_PATH, '外部同步/微信读书');
+  const shelfPath = path.join(PROJECT_ROOT, 'src/data/shelf.yaml');
+  if (!fs.existsSync(wereadDir) || !fs.existsSync(shelfPath)) return;
+
+  const shelfData = yaml.load(fs.readFileSync(shelfPath, 'utf8')) || { books: [] };
+  const existingBooks = Array.isArray(shelfData.books) ? shelfData.books : [];
+
+  const wereadMap = new Map();
+  const taggedBooks = [];
+
+  for (const entry of fs.readdirSync(wereadDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const subDir = path.join(wereadDir, entry.name);
+    const mdFile = fs.readdirSync(subDir).find((f) => f.endsWith('.md'));
+    if (!mdFile) continue;
+
+    const raw = fs.readFileSync(path.join(subDir, mdFile), 'utf8');
+    const { data, body } = parseFrontmatter(raw);
+    const title = String(data.title || entry.name).trim();
+    const pcUrl = body.match(/PC地址：\s*(https?:\/\/\S+)/)?.[1]?.trim() || '';
+    const rawCat = body.match(/分类：\s*([^\n]+)/)?.[1]?.trim() || '';
+    const shortCat = rawCat ? rawCat.split('-')[0].slice(0, 2) : '阅读';
+    const status =
+      String(data.readingStatus) === '4'
+        ? '已读完'
+        : data.progress
+          ? `在读 ${data.progress}`
+          : '在读';
+    const year =
+      formatDateValue(data.finishedDate || data.lastReadDate || data.readingDate)?.slice(0, 4) ||
+      '2026';
+
+    const info = {
+      title,
+      author: String(data.author || '').trim(),
+      cover: String(data.cover || '').trim(),
+      readingTime: String(data.readingTime || '').trim(),
+      status,
+      year,
+      category: shortCat,
+      url: pcUrl,
+      featured: data['珍藏'] === true || data['珍藏'] === 'true',
+    };
+
+    wereadMap.set(title, info);
+    wereadMap.set(entry.name, info);
+    if (info.featured) taggedBooks.push(info);
+  }
+
+  let updated = 0;
+  let added = 0;
+  const matchedTitles = new Set();
+
+  // 1. 更新白名单里已有的书籍（保留手写的短书名和 note）
+  for (const book of existingBooks) {
+    const key = book.wereadMatch || book.title;
+    const match = wereadMap.get(key) || wereadMap.get(book.title);
+    if (match) {
+      matchedTitles.add(match.title);
+      if (match.author) book.author = match.author;
+      if (match.cover) book.cover = match.cover;
+      if (match.readingTime) book.readingTime = match.readingTime;
+      if (match.status) book.status = match.status;
+      if (match.url) book.url = match.url;
+      if (match.year) book.year = match.year;
+      updated += 1;
+    }
+  }
+
+  // 2. 自动追加 Obsidian 中新加了 `珍藏: true` 的微信读书笔记
+  for (const tb of taggedBooks) {
+    if (matchedTitles.has(tb.title)) continue;
+    existingBooks.push({
+      title: tb.title,
+      wereadMatch: tb.title,
+      author: tb.author,
+      year: tb.year,
+      category: tb.category,
+      status: tb.status,
+      readingTime: tb.readingTime,
+      cover: tb.cover,
+      url: tb.url,
+      note: '来自微信读书珍藏书架。',
+    });
+    added += 1;
+  }
+
+  const header =
+    '# 05 珍藏书架（精选白名单 + 支持 Obsidian 微信读书笔记加「珍藏: true」自动同步）\n' +
+    '# 运行 npm run sync 时，脚本会自动从 外部同步/微信读书/ 同步封面、作者、阅读时长与进度，并保留你手写的 note\n';
+  fs.writeFileSync(
+    shelfPath,
+    header + yaml.dump({ books: existingBooks }, { lineWidth: -1 }),
+    'utf8'
+  );
+  console.log(`[完成] 微信读书书架同步完成：更新 ${updated} 本，新增 ${added} 本`);
+}
+
+syncWeekly();
+syncEssays();
+syncBookshelf();

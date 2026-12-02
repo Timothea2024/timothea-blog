@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <linearGradient id="g2" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#283a31"/>
+      <stop offset="55%" stop-color="#3c5243"/>
+      <stop offset="100%" stop-color="#6b5c49"/>
+    </linearGradient>
+    <radialGradient id="dusk2" cx="32%" cy="30%" r="48%">
+      <stop offset="0%" stop-color="#f2d39c" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#283a31" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#g2)"/>
+  <rect width="400" height="400" fill="url(#dusk2)"/>
+  <g stroke="#ffffff" stroke-opacity="0.16" fill="none" stroke-width="1.2">
+    <path d="M0 245 Q130 220 260 250 T400 235"/>
+    <path d="M0 268 Q140 244 265 272 T400 258"/>
+    <path d="M0 292 Q150 270 270 296 T400 282"/>
+  </g>
+  <line x1="28" y1="28" x2="372" y2="28" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
+  <text x="28" y="54" fill="#ffffff" fill-opacity="0.72" font-family="ui-monospace, Menlo, monospace" font-size="13" letter-spacing="2">SIDE A · 01</text>
+  <text x="28" y="346" fill="#ffffff" font-family="-apple-system, PingFang SC, sans-serif" font-size="25" font-weight="600">晚风与散步</text>
+  <text x="28" y="372" fill="#ffffff" fill-opacity="0.68" font-family="-apple-system, PingFang SC, sans-serif" font-size="13">走路不看手机时听</text>
+</svg>

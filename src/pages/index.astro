@@ -1,0 +1,243 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SectionHeader from '../components/SectionHeader.astro';
+import VinylWall from '../components/VinylWall.astro';
+import Bookshelf from '../components/Bookshelf.astro';
+import ContactGrid from '../components/ContactGrid.astro';
+import {
+  getSiteConfig,
+  getBookshelf,
+  getMusicConfig,
+  getAllUnifiedPosts,
+  formatDate,
+  formatShortDate,
+  formatWordCount,
+} from '../lib/site';
+
+const site = getSiteConfig();
+const books = getBookshelf();
+const music = getMusicConfig();
+const {
+  allPosts,
+  weeklyPosts,
+  essayPosts,
+  featuredPosts,
+  totalPosts,
+  totalChars,
+  latestDate,
+} = await getAllUnifiedPosts();
+
+const latestFive = allPosts.slice(0, 5);
+const topicCounts: Record<string, number> = {
+  weekly: weeklyPosts.length,
+  随笔观察: essayPosts.filter((p) => p.category === '随笔观察').length,
+  阅读与人: essayPosts.filter((p) => p.category === '阅读与人').length,
+};
+---
+
+<BaseLayout>
+  <!-- 顶部极简个人介绍区 -->
+  <header class="mb-16">
+    <div class="flex items-start justify-between gap-6">
+      <div class="max-w-[540px]">
+        <h1 class="text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-[26px]">
+          {site.hero.greeting}
+        </h1>
+        <div class="mt-4 space-y-3 text-[15px] leading-relaxed text-[var(--text-muted)]">
+          {site.hero.paragraphs.map((p) => (
+            <p>{p}</p>
+          ))}
+        </div>
+
+        <!-- 签名短句与自动计算的站内统计 -->
+        <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-faint)]">
+          <span class="font-medium text-[var(--text-muted)]">{site.hero.tagline}</span>
+          <span aria-hidden="true">·</span>
+          <span class="font-mono-num">
+            始于 {site.sinceYear} · {totalPosts} 篇 · {formatWordCount(totalChars)} · 更新 {formatShortDate(latestDate)}
+          </span>
+        </div>
+      </div>
+
+      <!-- 右上角个人头像（未配置图片时显示极简网点字母徽章） -->
+      <div class="hidden sm:flex flex-none flex-col items-center">
+        {site.avatar ? (
+          <div class="group relative h-24 w-24 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-sm">
+            <img
+              src={site.avatar}
+              alt={site.name}
+              class:list={[
+                'h-full w-full object-cover transition-all duration-500 group-hover:scale-105',
+                site.avatarGrayscale ? 'grayscale contrast-110 group-hover:grayscale-0 group-hover:contrast-100' : '',
+              ]}
+            />
+          </div>
+        ) : (
+          <div class="halftone-bg relative flex h-24 w-24 items-center justify-center rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-faint)] shadow-xs">
+            <span class="font-serif-editorial text-2xl font-semibold text-[var(--text)] bg-[var(--bg-card)]/90 px-2.5 py-0.5 rounded-lg">
+              T
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+
+    <!-- 快捷统计胶囊入口 -->
+    <div class="mt-7 flex flex-wrap items-center gap-2.5 text-xs">
+      <a
+        href="/weekly/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-1.5 text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)] transition-colors"
+      >
+        <span class="font-medium text-[var(--text)]">周刊</span>
+        <span class="font-mono-num text-[var(--text-faint)]">{weeklyPosts.length} 期</span>
+      </a>
+      <a
+        href="/essays/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-1.5 text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)] transition-colors"
+      >
+        <span class="font-medium text-[var(--text)]">随笔</span>
+        <span class="font-mono-num text-[var(--text-faint)]">{essayPosts.length} 篇</span>
+      </a>
+      <a
+        href="#bookshelf"
+        class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-1.5 text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)] transition-colors"
+      >
+        <span class="font-medium text-[var(--text)]">书架</span>
+        <span class="font-mono-num text-[var(--text-faint)]">{books.length} 本</span>
+      </a>
+      <button
+        type="button"
+        data-open-wechat
+        class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-1.5 text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)] transition-colors cursor-pointer"
+      >
+        <span>公众号「{site.contact.wechatName}」</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="space-y-16">
+    <!-- 01 最新写作 -->
+    {site.modules.latest && (
+      <section aria-label="最新写作">
+        <SectionHeader number="01" title="写作" moreHref="/weekly/" moreLabel="全部周刊" />
+        <ul class="divide-y divide-[var(--border)]">
+          {latestFive.map((post, idx) => (
+            <li>
+              <a
+                href={post.href}
+                class="group flex items-baseline justify-between gap-4 py-3.5 transition-colors"
+              >
+                <div class="flex items-baseline gap-2.5 min-w-0">
+                  <span class="flex-none rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]">
+                    {post.typeLabel}
+                  </span>
+                  <span class="truncate text-[15px] text-[var(--text)] group-hover:underline underline-offset-4">
+                    {post.displayTitle}
+                  </span>
+                  {idx === 0 && (
+                    <span class="flex-none rounded bg-[var(--text)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--bg)]">
+                      新
+                    </span>
+                  )}
+                </div>
+                <time class="flex-none font-mono-num text-xs text-[var(--text-faint)]">
+                  {formatDate(post.date)}
+                </time>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <!-- 02 精选 -->
+    {site.modules.featured && featuredPosts.length > 0 && (
+      <section aria-label="精选文章">
+        <SectionHeader number="02" title="精选" />
+        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          {featuredPosts.map((post) => (
+            <a
+              href={post.href}
+              class="group flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4.5 transition-all hover:border-[var(--border-strong)] hover:-translate-y-0.5"
+            >
+              <div>
+                <div class="flex items-center justify-between text-[11px] text-[var(--text-faint)]">
+                  <span>{post.vol ?? post.typeLabel}</span>
+                  <span class="font-mono-num">{formatDate(post.date)}</span>
+                </div>
+                <h3 class="mt-2 text-[15px] font-medium leading-snug text-[var(--text)] group-hover:underline underline-offset-4">
+                  {post.title}
+                </h3>
+                <p class="mt-2 text-xs leading-relaxed text-[var(--text-muted)] line-clamp-2">
+                  {post.summary}
+                </p>
+              </div>
+              <div class="mt-3 text-right text-xs text-[var(--text-faint)] group-hover:text-[var(--text)] transition-colors">
+                ↗
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <!-- 03 循环播放中（唱片墙） -->
+    {site.modules.music && music.records.length > 0 && (
+      <section aria-label="循环播放中">
+        <SectionHeader
+          number="03"
+          title="循环播放中"
+          moreHref={music.stationUrl}
+          moreLabel={music.stationLabel}
+        />
+        <VinylWall music={music} />
+      </section>
+    )}
+
+    <!-- 04 专栏 -->
+    {site.modules.topics && (
+      <section aria-label="专栏">
+        <SectionHeader number="04" title="专栏" moreHref="/essays/" moreLabel="浏览随笔" />
+        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          {site.topics.map((topic) => (
+            <a
+              href={topic.href}
+              class="group flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 transition-all hover:border-[var(--border-strong)] hover:-translate-y-0.5"
+            >
+              <div>
+                <div class="flex items-baseline justify-between">
+                  <h3 class="text-sm font-medium text-[var(--text)]">{topic.name}</h3>
+                  <span class="font-mono-num text-[11px] text-[var(--text-faint)]">
+                    {topicCounts[topic.key] ?? 0}
+                  </span>
+                </div>
+                <p class="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {topic.description}
+                </p>
+              </div>
+              <div class="mt-3 text-right text-xs text-[var(--text-faint)] group-hover:text-[var(--text)]">
+                ↗
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <!-- 05 珍藏书架 -->
+    {site.modules.bookshelf && books.length > 0 && (
+      <section id="bookshelf" aria-label="珍藏书架">
+        <SectionHeader number="05" title="珍藏书架" />
+        <Bookshelf books={books} />
+      </section>
+    )}
+
+    <!-- 联系与订阅 -->
+    {site.modules.contact && (
+      <section aria-label="联系与订阅">
+        <SectionHeader number="06" title="联系与订阅" />
+        <ContactGrid site={site} latestPost={allPosts[0]} totalPosts={totalPosts} />
+      </section>
+    )}
+  </div>
+</BaseLayout>

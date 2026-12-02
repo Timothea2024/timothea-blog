@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getSiteConfig } from '../lib/site';
+
+const site = getSiteConfig();
+---
+
+<BaseLayout title="关于" description={`关于 ${site.name} 和《这世界周刊》。`}>
+  <article class="editorial-prose">
+    <h1 class="text-2xl font-semibold tracking-tight">关于</h1>
+    <p>{site.hero.greeting}</p>
+    {site.hero.paragraphs.map((p) => (
+      <p>{p}</p>
+    ))}
+
+    <h2>关于《这世界周刊》</h2>
+    <p>
+      《这世界周刊》是我每周写的一份观察笔记，按「人、事、书、物」四个栏目收拢这周让我停下来的片段：
+    </p>
+    <ul>
+      <li><strong>【人】这世界的人</strong>：一个人，和他认定的一件事。</li>
+      <li><strong>【事】这世界的事</strong>：这周看见的事，和我为它停下的那一下。</li>
+      <li><strong>【书】这世界的书</strong>：书里让我停住的那句，和停下来的原因。</li>
+      <li><strong>【物】这世界的物</strong>：自己用过、愿意再拿出来的东西。</li>
+    </ul>
+
+    <h2>关于这个网站</h2>
+    <p>
+      站点用 Astro 和 Tailwind CSS 构建，纯静态部署，没有广告也没有算法推荐。所有文章在本地用 Obsidian 写成 Markdown，同步生成后自动上线。
+    </p>
+    <p>
+      如果你也喜欢慢慢读字，可以通过 <a href="/feed.xml">全站 RSS</a> 或 <a href="/weekly/feed.xml">周刊 RSS</a> 订阅，也可以在微信公众号搜索「{site.contact.wechatName}」。
+    </p>
+  </article>
+</BaseLayout>

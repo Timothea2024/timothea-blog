@@ -1,0 +1,25 @@
+---
+interface Props {
+  number: string;
+  title: string;
+  moreHref?: string;
+  moreLabel?: string;
+}
+
+const { number, title, moreHref, moreLabel = '查看全部' } = Astro.props;
+---
+
+<div class="mb-5 flex items-baseline justify-between border-b border-[var(--border)] pb-2.5">
+  <div class="flex items-baseline gap-2.5">
+    <span class="font-mono-num text-xs text-[var(--text-faint)]">{number}</span>
+    <h2 class="text-base font-semibold tracking-tight text-[var(--text)]">{title}</h2>
+  </div>
+  {moreHref && (
+    <a
+      href={moreHref}
+      class="text-xs text-[var(--text-faint)] hover:text-[var(--text)] transition-colors"
+    >
+      {moreLabel} ↗
+    </a>
+  )}
+</div>

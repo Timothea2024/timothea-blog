@@ -1,0 +1,63 @@
+# 站点基础信息（修改这里即可更新全站文案与联系方式，无需改代码）
+name: Timothea
+siteTitle: Timothea · 这世界
+siteDescription: 《这世界周刊》与个人随笔归档站。记录今天，连接未来。
+sinceYear: 2026
+avatar: "/images/avatar.svg"
+avatarGrayscale: false
+
+# 首页主文案
+hero:
+  greeting: 你好，这里是 Timothea。
+  paragraphs:
+    - 平时写一份叫《这世界周刊》的观察笔记，也记一些每周遇见的人、事、书、物；偶尔也写些随笔。
+    - 不追热点，也不急着下结论，就是把值得留下的东西慢慢写出来。可以从「关于」了解更多，或者直接翻翻周刊和随笔。
+  tagline: 记录今天，连接未来 · 2026
+
+# 首页模块开关（设为 false 即可隐藏对应模块）
+modules:
+  latest: true       # 01 最新
+  featured: true     # 02 精选
+  music: true        # 03 循环播放中
+  topics: true       # 04 专栏
+  bookshelf: true    # 05 珍藏书架
+  contact: true      # 底部联系卡片
+
+# 专栏卡片配置（篇数由系统构建时自动计算）
+topics:
+  - key: weekly
+    name: 这世界周刊
+    href: /weekly/
+    description: 每周一次的观察笔记，按人、事、书、物收拢值得留下的片段。
+  - key: 随笔观察
+    name: 随笔观察
+    href: /essays/?category=随笔观察
+    description: 走路、做事与日常里停下来的念头，不急着下结论。
+  - key: 阅读与人
+    name: 阅读与人
+    href: /essays/?category=阅读与人
+    description: 书里让我停住的那句话，以及不同人身上的生命纹理。
+
+# 联系卡片与社交账号（填入你的真实地址即可生效）
+contact:
+  email: "yang475409846@gmail.com"
+  emailNote: 有想法欢迎写信来聊
+  xHandle: "@page_margin20"
+  xUrl: "https://x.com/page_margin20"
+  xNote: 平时也会在 X 发些短思考
+  githubHandle: "github.com/Timothea2024"
+  githubUrl: "https://github.com/Timothea2024"
+  wechatName: 日光之下的旧事
+  wechatDesc: 微信扫一扫，同步阅读《这世界周刊》
+  wechatQr: "/images/wechat-qr.jpg"
+
+# 底部悬浮导航
+nav:
+  - label: 首页
+    href: /
+  - label: 周刊
+    href: /weekly/
+  - label: 随笔
+    href: /essays/
+  - label: 关于
+    href: /about/

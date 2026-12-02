@@ -1,0 +1,55 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllUnifiedPosts, formatDate, formatWordCount } from '../../lib/site';
+
+const { weeklyPosts } = await getAllUnifiedPosts();
+const totalWeeklyChars = weeklyPosts.reduce((sum, p) => sum + p.charCount, 0);
+---
+
+<BaseLayout title="这世界周刊" description="每周一次的观察笔记，记录遇见的人、事、书、物。">
+  <header class="mb-10 border-b border-[var(--border)] pb-6">
+    <div class="flex items-baseline justify-between gap-4">
+      <h1 class="text-2xl font-semibold tracking-tight">这世界周刊</h1>
+      <a
+        href="/weekly/feed.xml"
+        class="text-xs font-mono-num text-[var(--text-faint)] hover:text-[var(--text)] transition-colors"
+      >
+        RSS /weekly/feed.xml ↗
+      </a>
+    </div>
+    <p class="mt-2.5 text-sm leading-relaxed text-[var(--text-muted)]">
+      记录今天，连接未来。每周停下来整理遇见的人、事、书、物——共 {weeklyPosts.length} 期，{formatWordCount(totalWeeklyChars)}。
+    </p>
+  </header>
+
+  <ul class="divide-y divide-[var(--border)]">
+    {weeklyPosts.map((post) => (
+      <li>
+        <a
+          href={post.href}
+          class="group block py-5 transition-colors"
+        >
+          <div class="flex items-baseline justify-between gap-4">
+            <div class="flex items-baseline gap-2.5 min-w-0">
+              <span class="font-mono-num text-xs font-medium text-[var(--text-faint)]">
+                {post.vol}
+              </span>
+              <h2 class="text-base font-medium text-[var(--text)] group-hover:underline underline-offset-4 truncate">
+                {post.title}
+              </h2>
+            </div>
+            <time class="flex-none font-mono-num text-xs text-[var(--text-faint)]">
+              {formatDate(post.date)}
+            </time>
+          </div>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--text-muted)] line-clamp-2">
+            {post.summary}
+          </p>
+          {post.meta && (
+            <div class="mt-2 text-xs text-[var(--text-faint)]">{post.meta}</div>
+          )}
+        </a>
+      </li>
+    ))}
+  </ul>
+</BaseLayout>

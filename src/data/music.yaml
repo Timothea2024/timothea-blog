@@ -1,0 +1,30 @@
+# 03 循环播放中（纯展示 + 点击跳转原站收听，零音频维护成本）
+# 以后想换专辑或封面：改 title / artist / url，并把封面放到 public/images/music/ 填进 cover 即可
+stationUrl: https://ilovenanjing.live/
+stationLabel: 在 ilovenanjing.live 收听
+
+records:
+  - title: I Love Nanjing Live
+    artist: 李志 · 黑胶唱机
+    year: "LIVE"
+    url: https://ilovenanjing.live/
+    accent: "#2c3e50"
+    cover: /images/music/cover-1.svg
+  - title: 晚风与散步
+    artist: 走路不看手机时听
+    year: "SIDE A"
+    url: https://ilovenanjing.live/
+    accent: "#3d4f41"
+    cover: /images/music/cover-2.svg
+  - title: 深夜写周刊
+    artist: 慢下来的背景声
+    year: "SIDE B"
+    url: https://ilovenanjing.live/
+    accent: "#5b4636"
+    cover: /images/music/cover-3.svg
+  - title: 城市里的附近
+    artist: ilovenanjing.live
+    year: "FM"
+    url: https://ilovenanjing.live/
+    accent: "#3b3847"
+    cover: /images/music/cover-4.svg

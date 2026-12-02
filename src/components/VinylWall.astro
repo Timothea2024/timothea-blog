@@ -1,0 +1,115 @@
+---
+import type { MusicConfig } from '../lib/site';
+
+interface Props {
+  music: MusicConfig;
+}
+
+const { music } = Astro.props;
+---
+
+<div class="vinyl-wall-widget">
+  <div class="flex gap-5 overflow-x-auto pb-3 pt-1 no-scrollbar snap-x">
+    {music.records.map((rec, idx) => (
+      <a
+        href={rec.url || music.stationUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-vinyl-item
+        data-title={rec.title}
+        data-artist={rec.artist}
+        data-url={rec.url || music.stationUrl}
+        class="group relative flex-none w-[164px] snap-start focus:outline-none"
+      >
+        <div class="relative h-[152px] w-[152px]">
+          <!-- 悬停时从封套右侧滑出的黑胶唱片 -->
+          <div
+            class="absolute top-2 left-3 h-[136px] w-[136px] rounded-full bg-zinc-900 shadow-md transition-transform duration-300 ease-out group-hover:translate-x-5 group-hover:rotate-45 dark:bg-zinc-950 flex items-center justify-center"
+            style="background-image: repeating-radial-gradient(circle at center, #18181b 0px, #18181b 3px, #27272a 4px, #18181b 5px);"
+          >
+            <div
+              class="h-10 w-10 rounded-full border border-white/15 flex items-center justify-center"
+              style={`background-color: ${rec.accent}`}
+            >
+              <div class="h-2.5 w-2.5 rounded-full bg-zinc-950"></div>
+            </div>
+          </div>
+
+          <!-- 唱片封套 -->
+          <div
+            class="relative z-10 h-[152px] w-[152px] overflow-hidden rounded-xl border border-[var(--border-strong)] shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5 flex flex-col justify-between p-3.5 text-white"
+            style={rec.cover ? undefined : `background: linear-gradient(135deg, ${rec.accent}, #18181b);`}
+          >
+            {rec.cover ? (
+              <img
+                src={rec.cover}
+                alt={rec.title}
+                referrerpolicy="no-referrer"
+                class="absolute inset-0 h-full w-full object-cover"
+              />
+            ) : (
+              <>
+                <div class="flex items-center justify-between text-[10px] font-mono-num uppercase tracking-wider text-white/70">
+                  <span>{rec.year}</span>
+                  <span>↗</span>
+                </div>
+                <div>
+                  <div class="text-sm font-medium leading-snug line-clamp-2">{rec.title}</div>
+                  <div class="mt-1 text-[11px] text-white/70 truncate">{rec.artist}</div>
+                </div>
+              </>
+            )}
+
+            <span
+              class="absolute bottom-2.5 right-2.5 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-[11px] text-white backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              ↗
+            </span>
+          </div>
+        </div>
+
+        <div class="mt-2.5 pr-2">
+          <div class="text-xs font-medium text-[var(--text)] truncate group-hover:underline underline-offset-4">
+            {rec.title}
+          </div>
+          <div class="mt-0.5 text-[11px] text-[var(--text-faint)] truncate">{rec.artist}</div>
+        </div>
+      </a>
+    ))}
+  </div>
+
+  {music.records[0] && (
+    <div class="mt-2 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs">
+      <div class="min-w-0 truncate">
+        <span id="vw-title" class="font-medium text-[var(--text)]">{music.records[0].title}</span>
+        <span id="vw-artist" class="ml-2 text-[var(--text-faint)]">{music.records[0].artist}</span>
+      </div>
+      <a
+        id="vw-link"
+        href={music.records[0].url || music.stationUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="flex-none text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
+      >
+        前往收听 ↗
+      </a>
+    </div>
+  )}
+</div>
+
+<script is:inline>
+  (() => {
+    const items = document.querySelectorAll('[data-vinyl-item]');
+    const titleEl = document.getElementById('vw-title');
+    const artistEl = document.getElementById('vw-artist');
+    const linkEl = document.getElementById('vw-link');
+
+    items.forEach((el) => {
+      el.addEventListener('mouseenter', () => {
+        if (titleEl) titleEl.textContent = el.dataset.title || '';
+        if (artistEl) artistEl.textContent = el.dataset.artist || '';
+        if (linkEl && el.dataset.url) linkEl.href = el.dataset.url;
+      });
+    });
+  })();
+</script>

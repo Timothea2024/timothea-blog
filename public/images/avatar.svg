@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <pattern id="halftone" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="0.9" fill="#1c1c1a" fill-opacity="0.16"/>
+    </pattern>
+    <radialGradient id="sunGlow" cx="62%" cy="34%" r="44%">
+      <stop offset="0%" stop-color="#c98b4b" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#c98b4b" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#f3efe6" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="archClip">
+      <path d="M 46 204 L 46 106 A 74 74 0 0 1 194 106 L 194 204 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- 暖白手工纸底 -->
+  <rect width="240" height="240" fill="#f2ede2"/>
+  <rect width="240" height="240" fill="url(#halftone)"/>
+
+  <!-- 拱形窗框内景 -->
+  <g clip-path="url(#archClip)">
+    <rect x="46" y="32" width="148" height="172" fill="#ebe4d5"/>
+    <rect x="46" y="32" width="148" height="172" fill="url(#sunGlow)"/>
+    <!-- 落日/满月圆盘 -->
+    <circle cx="144" cy="88" r="24" fill="#c78443" fill-opacity="0.82"/>
+    <circle cx="144" cy="88" r="24" fill="url(#halftone)"/>
+    <!-- 远山层叠曲线 -->
+    <path d="M 40 162 Q 92 132 136 152 T 204 142 L 204 208 L 40 208 Z" fill="#2b2a27" fill-opacity="0.22"/>
+    <path d="M 40 178 Q 98 154 152 170 T 204 162 L 204 208 L 40 208 Z" fill="#1c1c1a" fill-opacity="0.88"/>
+    <!-- 窗台上的极简一页书 -->
+    <path d="M 88 191 Q 104 185 120 190 Q 136 185 152 191" fill="none" stroke="#f2ede2" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <!-- 极细拱形墨线框 -->
+  <path d="M 46 204 L 46 106 A 74 74 0 0 1 194 106 L 194 204 Z" fill="none" stroke="#1c1c1a" stroke-width="1.6"/>
+  <line x1="34" y1="204" x2="206" y2="204" stroke="#1c1c1a" stroke-width="1.6" stroke-linecap="round"/>
+</svg>
