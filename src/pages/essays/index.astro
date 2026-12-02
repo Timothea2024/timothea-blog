@@ -1,9 +1,16 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getAllUnifiedPosts, formatDate } from '../../lib/site';
+import { getAllUnifiedPosts, getSiteConfig, formatDate } from '../../lib/site';
 
+const site = getSiteConfig();
 const { essayPosts } = await getAllUnifiedPosts();
-const categories = ['全部', '随笔观察', '阅读与人'];
+const configuredCats = site.topics
+  .filter((t) => t.key !== 'weekly')
+  .map((t) => t.key);
+const extraCats = essayPosts
+  .map((p) => p.category)
+  .filter((c): c is string => Boolean(c) && !configuredCats.includes(c));
+const categories = ['全部', ...Array.from(new Set([...configuredCats, ...extraCats]))];
 ---
 
 <BaseLayout title="随笔" description="走路、读书与做事时停下来的念头，不急着下结论。">

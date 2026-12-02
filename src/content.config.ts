@@ -19,7 +19,7 @@ const essays = defineCollection({
   schema: z.object({
     title: z.string(),
     date: z.coerce.date(),
-    category: z.enum(['随笔观察', '阅读与人']).default('随笔观察'),
+    category: z.string().default('随笔观察'),
     summary: z.string(),
     featured: z.boolean().default(false),
     draft: z.boolean().default(false),

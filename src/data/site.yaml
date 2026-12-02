@@ -37,6 +37,10 @@ topics:
     name: 阅读与人
     href: /essays/?category=阅读与人
     description: 书里让我停住的那句话，以及不同人身上的生命纹理。
+  - key: 复盘
+    name: 复盘
+    href: /essays/?category=复盘
+    description: 在年度与重要节点停下来回看，记录真实的变化与取舍。
 
 # 联系卡片与社交账号（填入你的真实地址即可生效）
 contact:

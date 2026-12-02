@@ -225,7 +225,7 @@ function syncEssays() {
       const date =
         formatDateValue(data['date'] || data['发布日期'] || data['生成日期']) ||
         stat.mtime.toISOString().slice(0, 10);
-      const category = data['分类'] === '阅读与人' ? '阅读与人' : '随笔观察';
+      const category = String(data['分类'] || '随笔观察').trim();
       const cleanedBody = cleanBody(body, slug);
       const summary = String(data['summary'] || data['摘要'] || extractSummary(cleanedBody, title));
 
@@ -474,11 +474,16 @@ function syncFlomoEssays() {
       // 仅抓取包含 #公开（或 #公开/随笔观察、#公开/阅读与人）标签的卡片
       if (!/(?:^|\s)#公开(?:\/[^\s#]+)?(?=\s|$)/.test(cardRaw)) continue;
 
-      const isReadingCat =
-        /(?:^|\s)#(?:公开\/阅读与人|阅读与人)(?=\s|$)/.test(cardRaw) ||
-        /(?:^|\s)#project\/阅读/.test(cardRaw);
+      const explicitCatMatch = cardRaw.match(/(?:^|\s)#公开\/([^\s#\/]+)(?=\s|$)/);
+      let category = '随笔观察';
+      if (explicitCatMatch) {
+        category = explicitCatMatch[1].trim();
+      } else if (/(?:^|\s)#(?:复盘|project\/复盘)/.test(cardRaw)) {
+        category = '复盘';
+      } else if (/(?:^|\s)#(?:阅读与人|project\/阅读)/.test(cardRaw)) {
+        category = '阅读与人';
+      }
       const isFeatured = /(?:^|\s)#精选(?=\s|$)/.test(cardRaw);
-      const category = isReadingCat ? '阅读与人' : '随笔观察';
 
       const { explicitTitle, body } = cleanFlomoCard(cardRaw);
       if (!body) continue;
