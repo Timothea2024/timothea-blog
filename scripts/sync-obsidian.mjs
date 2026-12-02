@@ -366,6 +366,142 @@ function syncBookshelf() {
   console.log(`[完成] 微信读书书架同步完成：更新 ${updated} 本，新增 ${added} 本`);
 }
 
+function collectMarkdownFiles(dir) {
+  const results = [];
+  if (!fs.existsSync(dir)) return results;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectMarkdownFiles(full));
+    } else if (entry.isFile() && entry.name.endsWith('.md')) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+function cleanFlomoCard(rawCard) {
+  const lines = rawCard.replace(/\u00a0/g, ' ').replace(/\r\n/g, '\n').split('\n');
+  let explicitTitle = '';
+  const keptLines = [];
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+
+    // 提取显式写的「标题：xxx」
+    const titleMatch = trimmed.match(/^标题[：:]\s*(.+)$/);
+    if (titleMatch && !explicitTitle) {
+      explicitTitle = titleMatch[1].trim();
+      continue;
+    }
+
+    // 跳过整行都是 #tag 的标签行（不影响 `# 标题` 这种带空格的 Markdown 标题）
+    if (/^(?:#[^\s#]+(?:\s+|$))+$/.test(trimmed)) {
+      continue;
+    }
+
+    // 清理行内散落的 #公开 / #精选 / #project/... / #Grokbot/... 标签，保留正文
+    const cleanedLine = rawLine
+      .replace(/(?:^|\s)#(?:公开|精选|Grokbot|project|Area)(?:\/[^\s#]+)?(?=\s|$)/g, ' ')
+      .replace(/^(\s*)🕸️\s*/, '$1')
+      .replace(/\s+$/, '');
+
+    keptLines.push(cleanedLine);
+  }
+
+  const body = keptLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return { explicitTitle, body };
+}
+
+function deriveFlomoTitle(explicitTitle, body, date) {
+  if (explicitTitle) return explicitTitle;
+  const lines = body
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('---') && !l.startsWith('![') && !/^by\s+/i.test(l));
+
+  for (const line of lines) {
+    const plain = line
+      .replace(/^#+\s*/, '')
+      .replace(/^>\s*/, '')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[*_`]/g, '')
+      .trim();
+    if (!plain) continue;
+    const firstSentence = plain.split(/[。！？!?]/)[0].trim();
+    const candidate = firstSentence.length >= 6 && firstSentence.length <= 26 ? firstSentence : plain;
+    return candidate.length > 26 ? candidate.slice(0, 24) + '…' : candidate;
+  }
+  return `随记 · ${date}`;
+}
+
+function syncFlomoEssays() {
+  const flomoDir = path.join(VAULT_PATH, '外部同步/flomo');
+  if (!fs.existsSync(flomoDir)) return;
+
+  fs.mkdirSync(ESSAYS_OUT, { recursive: true });
+  const mdFiles = collectMarkdownFiles(flomoDir);
+  const activeSlugs = new Set();
+  let count = 0;
+
+  const headingRe = /^## (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s*$/gm;
+
+  for (const filePath of mdFiles) {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const matches = [...raw.matchAll(headingRe)];
+    if (matches.length === 0) continue;
+
+    for (let i = 0; i < matches.length; i++) {
+      const m = matches[i];
+      const date = m[1];
+      const timeCompact = m[2].replace(/:/g, '');
+      const startIdx = m.index + m[0].length;
+      const endIdx = i + 1 < matches.length ? matches[i + 1].index : raw.length;
+      const cardRaw = raw.slice(startIdx, endIdx).trim();
+
+      // 仅抓取包含 #公开（或 #公开/随笔观察、#公开/阅读与人）标签的卡片
+      if (!/(?:^|\s)#公开(?:\/[^\s#]+)?(?=\s|$)/.test(cardRaw)) continue;
+
+      const isReadingCat =
+        /(?:^|\s)#(?:公开\/阅读与人|阅读与人)(?=\s|$)/.test(cardRaw) ||
+        /(?:^|\s)#project\/阅读/.test(cardRaw);
+      const isFeatured = /(?:^|\s)#精选(?=\s|$)/.test(cardRaw);
+      const category = isReadingCat ? '阅读与人' : '随笔观察';
+
+      const { explicitTitle, body } = cleanFlomoCard(cardRaw);
+      if (!body) continue;
+
+      const slug = `flomo-${date}-${timeCompact}`;
+      const title = deriveFlomoTitle(explicitTitle, body, date);
+      const cleanedBody = cleanBody(body, slug);
+      const summary = extractSummary(cleanedBody, title);
+
+      const frontmatter = {
+        title,
+        date,
+        category,
+        summary,
+        featured: isFeatured,
+      };
+
+      const output = `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trim()}\n---\n\n${cleanedBody}`;
+      fs.writeFileSync(path.join(ESSAYS_OUT, `${slug}.md`), output, 'utf8');
+      activeSlugs.add(`${slug}.md`);
+      count += 1;
+    }
+  }
+
+  // 如果之前公开过的 Flomo 卡片后来去掉了 #公开 标签，自动清理对应的随笔文件
+  for (const existing of fs.readdirSync(ESSAYS_OUT)) {
+    if (existing.startsWith('flomo-') && existing.endsWith('.md') && !activeSlugs.has(existing)) {
+      fs.unlinkSync(path.join(ESSAYS_OUT, existing));
+    }
+  }
+
+  console.log(`[完成] 已从 Flomo 同步 ${count} 篇带 #公开 标签的随笔`);
+}
+
 syncWeekly();
 syncEssays();
+syncFlomoEssays();
 syncBookshelf();
