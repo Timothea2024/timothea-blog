@@ -1,0 +1,806 @@
+---
+interface Props {
+  title: string;
+  date: string;
+  eyebrow: string;
+  summary?: string;
+  slug: string;
+  canonicalUrl: string;
+  authorName?: string;
+  siteHost?: string;
+}
+
+const {
+  title,
+  date,
+  eyebrow,
+  summary = '',
+  slug,
+  canonicalUrl,
+  authorName = 'Timothea',
+  siteHost = 'zheshijie.men',
+} = Astro.props;
+---
+
+<div
+  class="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3.5"
+  data-share-root
+  data-title={title}
+  data-date={date}
+  data-eyebrow={eyebrow}
+  data-summary={summary}
+  data-slug={slug}
+  data-url={canonicalUrl}
+  data-author={authorName}
+  data-host={siteHost}
+>
+  <div class="text-xs text-[var(--text-muted)]">
+    觉得这篇有启发？可以生成带原文二维码的分享图
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <button
+      type="button"
+      data-open-share="full"
+      class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition-colors hover:border-[var(--border-strong)]"
+    >
+      <svg class="h-3.5 w-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="3" width="16" height="18" rx="2" />
+        <line x1="8" y1="8" x2="16" y2="8" />
+        <line x1="8" y1="12" x2="16" y2="12" />
+        <line x1="8" y1="16" x2="12" y2="16" />
+      </svg>
+      全文长图
+    </button>
+    <button
+      type="button"
+      data-open-share="card"
+      class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition-colors hover:border-[var(--border-strong)]"
+    >
+      <svg class="h-3.5 w-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <line x1="7" y1="10" x2="13" y2="10" />
+        <rect x="15" y="11" width="3" height="3" />
+      </svg>
+      精简摘要卡
+    </button>
+  </div>
+</div>
+
+<!-- 分享图预览弹窗 -->
+<div
+  id="share-modal"
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+  role="dialog"
+  aria-modal="true"
+  aria-label="生成分享图"
+>
+  <div class="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] shadow-2xl">
+    <!-- 顶部栏 -->
+    <div class="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+      <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] p-0.5 text-xs">
+        <button
+          type="button"
+          data-share-mode="full"
+          class="cursor-pointer rounded-md px-3 py-1 font-medium transition-colors"
+        >
+          全文长图
+        </button>
+        <button
+          type="button"
+          data-share-mode="card"
+          class="cursor-pointer rounded-md px-3 py-1 font-medium transition-colors"
+        >
+          精简摘要卡
+        </button>
+      </div>
+      <button
+        type="button"
+        id="share-close"
+        aria-label="关闭"
+        class="cursor-pointer rounded-lg p-1.5 text-[var(--text-faint)] transition-colors hover:bg-[var(--bg)] hover:text-[var(--text)]"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- 摘要卡可编辑摘录区 -->
+    <div id="share-excerpt-wrap" class="hidden border-b border-[var(--border)] bg-[var(--bg)]/60 px-4 py-3">
+      <div class="mb-1.5 flex items-center justify-between text-[11px] text-[var(--text-faint)]">
+        <span>卡片摘录文字（可直接修改，实时预览）</span>
+        <button type="button" id="share-excerpt-reset" class="cursor-pointer underline hover:text-[var(--text)]">
+          恢复默认
+        </button>
+      </div>
+      <textarea
+        id="share-excerpt-input"
+        rows="3"
+        class="w-full resize-none rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-2 text-xs leading-relaxed text-[var(--text)] outline-none focus:border-[var(--border-strong)]"
+        placeholder="输入想展示在卡片里的金句或导语..."
+      ></textarea>
+    </div>
+
+    <!-- 图片预览区 -->
+    <div class="flex-1 overflow-y-auto bg-[#ebe7de] p-4 dark:bg-[#191816]">
+      <div id="share-loading" class="py-12 text-center text-xs text-[var(--text-faint)]">
+        正在排版生成高清分享图...
+      </div>
+      <img
+        id="share-preview-img"
+        alt="文章分享图预览"
+        class="mx-auto hidden w-full rounded-md shadow-md"
+      />
+    </div>
+
+    <!-- 底部操作栏 -->
+    <div class="border-t border-[var(--border)] px-4 py-3">
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          id="share-download-btn"
+          class="flex-1 cursor-pointer rounded-xl bg-[var(--text)] px-4 py-2 text-xs font-medium text-[var(--bg)] transition-opacity hover:opacity-90 disabled:opacity-40"
+        >
+          下载 PNG 图片
+        </button>
+        <button
+          type="button"
+          id="share-copy-link-btn"
+          class="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs font-medium text-[var(--text)] transition-colors hover:border-[var(--border-strong)]"
+        >
+          复制链接
+        </button>
+      </div>
+      <p class="mt-2 text-center text-[11px] text-[var(--text-faint)]">
+        手机端也可直接长按上方图片保存到相册
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { drawQrToCanvas } from '../lib/qrcode';
+
+  type ShareMode = 'full' | 'card';
+
+  interface ProseBlock {
+    type: 'h2' | 'h3' | 'p' | 'blockquote' | 'li' | 'hr' | 'img';
+    text?: string;
+    prefix?: string;
+    img?: HTMLImageElement;
+  }
+
+  const FONT_SANS =
+    '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const FONT_MONO =
+    'ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace';
+
+  const COLORS = {
+    paper: '#f5f2eb',
+    border: '#dedad0',
+    cropMark: '#b6b0a4',
+    ink: '#1c1b18',
+    body: '#2c2a26',
+    muted: '#7c776e',
+    quoteBg: '#ede9df',
+    quoteBar: '#bfb8aa',
+    badgeBg: '#ece8df',
+    badgeStroke: '#cbc5b9',
+  };
+
+  function wrapText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxWidth: number
+  ): string[] {
+    const lines: string[] = [];
+    const paragraphs = text.replace(/\r/g, '').split('\n');
+
+    for (const para of paragraphs) {
+      if (!para.trim()) {
+        lines.push('');
+        continue;
+      }
+      let current = '';
+      // Tokenize into ASCII words/numbers or individual CJK/punctuation chars
+      const tokens = para.match(/[A-Za-z0-9._:/?=&%#+-]+|\s+|./gu) || [];
+      for (const token of tokens) {
+        const test = current + token;
+        if (ctx.measureText(test).width <= maxWidth) {
+          current = test;
+        } else {
+          if (current.trim().length > 0) {
+            lines.push(current.trimEnd());
+            current = token.trimStart();
+          } else {
+            // Single very long token (e.g. long URL): split by char
+            let chunk = '';
+            for (const ch of token) {
+              if (ctx.measureText(chunk + ch).width <= maxWidth) {
+                chunk += ch;
+              } else {
+                if (chunk) lines.push(chunk);
+                chunk = ch;
+              }
+            }
+            current = chunk;
+          }
+        }
+      }
+      if (current.trim().length > 0) {
+        lines.push(current.trimEnd());
+      }
+    }
+    return lines;
+  }
+
+  async function loadImageSafe(src: string): Promise<HTMLImageElement | null> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) resolve(img);
+        else resolve(null);
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  async function extractProseBlocks(): Promise<ProseBlock[]> {
+    const container = document.querySelector('.editorial-prose');
+    if (!container) return [];
+    const blocks: ProseBlock[] = [];
+
+    for (const el of Array.from(container.children)) {
+      const tag = el.tagName.toUpperCase();
+      if (tag === 'H2' || tag === 'H3') {
+        const text = (el.textContent || '').trim();
+        if (text) blocks.push({ type: tag === 'H2' ? 'h2' : 'h3', text });
+      } else if (tag === 'P') {
+        const imgEl = el.querySelector('img');
+        if (imgEl && imgEl.src) {
+          const loaded = await loadImageSafe(imgEl.src);
+          if (loaded) blocks.push({ type: 'img', img: loaded });
+        }
+        const text = (el.textContent || '').trim();
+        if (text) blocks.push({ type: 'p', text });
+      } else if (tag === 'BLOCKQUOTE') {
+        const text = (el.textContent || '').trim();
+        if (text) blocks.push({ type: 'blockquote', text });
+      } else if (tag === 'UL' || tag === 'OL') {
+        const items = Array.from(el.querySelectorAll(':scope > li'));
+        items.forEach((li, idx) => {
+          const text = (li.textContent || '').trim();
+          if (text) {
+            blocks.push({
+              type: 'li',
+              prefix: tag === 'OL' ? `${idx + 1}.` : '·',
+              text,
+            });
+          }
+        });
+      } else if (tag === 'HR') {
+        blocks.push({ type: 'hr' });
+      } else if (tag === 'IMG') {
+        const loaded = await loadImageSafe((el as HTMLImageElement).src);
+        if (loaded) blocks.push({ type: 'img', img: loaded });
+      }
+    }
+    return blocks;
+  }
+
+  function drawFrameAndCropMarks(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number
+  ) {
+    // Warm paper background
+    ctx.fillStyle = COLORS.paper;
+    ctx.fillRect(0, 0, width, height);
+
+    const inset = 18;
+    // Outer subtle hairline frame
+    ctx.strokeStyle = COLORS.border;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(inset + 0.5, inset + 0.5, width - inset * 2 - 1, height - inset * 2 - 1);
+
+    // Four corner '+' print registration marks
+    const arm = 6;
+    const corners: [number, number][] = [
+      [inset, inset],
+      [width - inset, inset],
+      [inset, height - inset],
+      [width - inset, height - inset],
+    ];
+    ctx.strokeStyle = COLORS.cropMark;
+    ctx.lineWidth = 1;
+    for (const [cx, cy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx - arm, cy + 0.5);
+      ctx.lineTo(cx + arm, cy + 0.5);
+      ctx.moveTo(cx + 0.5, cy - arm);
+      ctx.lineTo(cx + 0.5, cy + arm);
+      ctx.stroke();
+    }
+  }
+
+  function drawHeadingBadge(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number
+  ): number {
+    // Minimal print badge [ / ▓▓ ] inspired by editorial proof sheets
+    const boxW = 16;
+    const boxH = 16;
+    const hatchW = 16;
+    ctx.save();
+    ctx.fillStyle = COLORS.badgeBg;
+    ctx.strokeStyle = COLORS.badgeStroke;
+    ctx.lineWidth = 1;
+    ctx.fillRect(x, y, boxW, boxH);
+    ctx.strokeRect(x + 0.5, y + 0.5, boxW - 1, boxH - 1);
+
+    // Slash inside box
+    ctx.strokeStyle = COLORS.muted;
+    ctx.beginPath();
+    ctx.moveTo(x + 10.5, y + 3.5);
+    ctx.lineTo(x + 5.5, y + 12.5);
+    ctx.stroke();
+
+    // Diagonal hatched accent block
+    const hx = x + boxW + 4;
+    ctx.fillStyle = COLORS.badgeBg;
+    ctx.fillRect(hx, y, hatchW, boxH);
+    ctx.strokeStyle = COLORS.badgeStroke;
+    ctx.beginPath();
+    for (let d = -boxH; d < hatchW + boxH; d += 4) {
+      const x1 = Math.max(hx, hx + d);
+      const y1 = y + Math.max(0, -d);
+      const x2 = Math.min(hx + hatchW, hx + d + boxH);
+      const y2 = y + Math.min(boxH, hatchW - d);
+      if (x2 > x1 && y2 > y1) {
+        ctx.moveTo(x1, y2);
+        ctx.lineTo(x2, y1);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+    return boxW + 4 + hatchW + 10;
+  }
+
+  function drawFooter(
+    ctx: CanvasRenderingContext2D,
+    padX: number,
+    contentW: number,
+    y: number,
+    author: string,
+    host: string,
+    url: string
+  ) {
+    // Divider line
+    ctx.strokeStyle = COLORS.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padX, y);
+    ctx.lineTo(padX + contentW, y);
+    ctx.stroke();
+
+    const qrSize = 72;
+    const footerTop = y + 20;
+
+    // Left signature
+    ctx.fillStyle = COLORS.ink;
+    ctx.font = `500 14px ${FONT_SANS}`;
+    ctx.fillText(author, padX, footerTop + 20);
+
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = `400 12px ${FONT_MONO}`;
+    ctx.fillText(host, padX, footerTop + 40);
+
+    ctx.fillStyle = COLORS.cropMark;
+    ctx.font = `400 11px ${FONT_SANS}`;
+    ctx.fillText('扫码阅读原文', padX, footerTop + 60);
+
+    // Right QR code with clean subtle border
+    const qrX = padX + contentW - qrSize;
+    const qrY = footerTop;
+    drawQrToCanvas(ctx, url, qrX, qrY, qrSize, COLORS.ink, '#ffffff');
+    ctx.strokeStyle = COLORS.border;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(qrX - 0.5, qrY - 0.5, qrSize + 1, qrSize + 1);
+  }
+
+  async function renderShareCanvas(options: {
+    mode: ShareMode;
+    title: string;
+    date: string;
+    eyebrow: string;
+    excerpt: string;
+    url: string;
+    author: string;
+    host: string;
+  }): Promise<string> {
+    const width = 460;
+    const padX = 40;
+    const contentW = width - padX * 2;
+    const footerHeight = 112;
+
+    // Temporary canvas for text measurement
+    const measureCanvas = document.createElement('canvas');
+    const mctx = measureCanvas.getContext('2d')!;
+
+    // Measure header
+    mctx.font = `600 23px ${FONT_SANS}`;
+    const titleLines = wrapText(mctx, options.title, contentW);
+
+    const blocks = options.mode === 'full' ? await extractProseBlocks() : [];
+
+    // Pre-compute layout items and total height
+    type DrawOp = (ctx: CanvasRenderingContext2D) => void;
+    const ops: DrawOp[] = [];
+    let y = 50;
+
+    // Eyebrow
+    if (options.eyebrow) {
+      const ey = y;
+      ops.push((ctx) => {
+        ctx.fillStyle = COLORS.muted;
+        ctx.font = `500 11px ${FONT_MONO}`;
+        ctx.fillText(options.eyebrow, padX, ey);
+      });
+      y += 24;
+    }
+
+    // Title
+    const titleLineH = 33;
+    for (const line of titleLines) {
+      const ly = y + 18;
+      ops.push((ctx) => {
+        ctx.fillStyle = COLORS.ink;
+        ctx.font = `600 23px ${FONT_SANS}`;
+        ctx.fillText(line, padX, ly);
+      });
+      y += titleLineH;
+    }
+
+    // Date
+    const dateY = y + 12;
+    ops.push((ctx) => {
+      ctx.fillStyle = COLORS.muted;
+      ctx.font = `400 12px ${FONT_MONO}`;
+      ctx.fillText(options.date.replace(/-/g, '.'), padX, dateY);
+    });
+    y += 34;
+
+    if (options.mode === 'card') {
+      // Subtle hairline below header
+      const sepY = y;
+      ops.push((ctx) => {
+        ctx.strokeStyle = COLORS.border;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padX, sepY);
+        ctx.lineTo(padX + contentW, sepY);
+        ctx.stroke();
+      });
+      y += 28;
+
+      // Decorative opening quote mark
+      const qy = y + 18;
+      ops.push((ctx) => {
+        ctx.fillStyle = '#d3cdc0';
+        ctx.font = `600 36px Georgia, serif`;
+        ctx.fillText('“', padX - 2, qy);
+      });
+      y += 26;
+
+      // Excerpt text
+      mctx.font = `400 15.5px ${FONT_SANS}`;
+      const excerptText = options.excerpt.trim() || options.title;
+      const excerptLines = wrapText(mctx, excerptText, contentW);
+      const lineH = 29;
+      for (const line of excerptLines) {
+        if (!line) {
+          y += 12;
+          continue;
+        }
+        const ly = y + 16;
+        ops.push((ctx) => {
+          ctx.fillStyle = COLORS.body;
+          ctx.font = `400 15.5px ${FONT_SANS}`;
+          ctx.fillText(line, padX, ly);
+        });
+        y += lineH;
+      }
+      y += 28;
+    } else {
+      // Full article mode
+      y += 8;
+      for (const blk of blocks) {
+        if (blk.type === 'h2' || blk.type === 'h3') {
+          y += blk.type === 'h2' ? 18 : 12;
+          const isH2 = blk.type === 'h2';
+          const badgeOffset = isH2 ? 46 : 0;
+          mctx.font = `600 ${isH2 ? 17 : 15.5}px ${FONT_SANS}`;
+          const lines = wrapText(mctx, blk.text || '', contentW - badgeOffset);
+          const startY = y;
+          if (isH2) {
+            ops.push((ctx) => {
+              drawHeadingBadge(ctx, padX, startY + 2);
+            });
+          }
+          lines.forEach((line, idx) => {
+            const ly = startY + 16 + idx * 26;
+            ops.push((ctx) => {
+              ctx.fillStyle = COLORS.ink;
+              ctx.font = `600 ${isH2 ? 17 : 15.5}px ${FONT_SANS}`;
+              ctx.fillText(line, padX + (idx === 0 ? badgeOffset : 0), ly);
+            });
+          });
+          y += lines.length * 26 + 10;
+        } else if (blk.type === 'p') {
+          mctx.font = `400 14.5px ${FONT_SANS}`;
+          const lines = wrapText(mctx, blk.text || '', contentW);
+          for (const line of lines) {
+            const ly = y + 16;
+            ops.push((ctx) => {
+              ctx.fillStyle = COLORS.body;
+              ctx.font = `400 14.5px ${FONT_SANS}`;
+              ctx.fillText(line, padX, ly);
+            });
+            y += 26;
+          }
+          y += 12;
+        } else if (blk.type === 'blockquote') {
+          mctx.font = `400 13.5px ${FONT_SANS}`;
+          const lines = wrapText(mctx, blk.text || '', contentW - 26);
+          const boxH = lines.length * 24 + 20;
+          const boxY = y;
+          ops.push((ctx) => {
+            ctx.fillStyle = COLORS.quoteBg;
+            ctx.fillRect(padX, boxY, contentW, boxH);
+            ctx.fillStyle = COLORS.quoteBar;
+            ctx.fillRect(padX, boxY, 3, boxH);
+            ctx.fillStyle = COLORS.muted;
+            ctx.font = `400 13.5px ${FONT_SANS}`;
+            lines.forEach((line, idx) => {
+              ctx.fillText(line, padX + 14, boxY + 23 + idx * 24);
+            });
+          });
+          y += boxH + 14;
+        } else if (blk.type === 'li') {
+          mctx.font = `400 14.5px ${FONT_SANS}`;
+          const prefix = blk.prefix || '·';
+          const indent = 18;
+          const lines = wrapText(mctx, blk.text || '', contentW - indent);
+          const startY = y;
+          ops.push((ctx) => {
+            ctx.fillStyle = COLORS.muted;
+            ctx.font = `500 14.5px ${FONT_MONO}`;
+            ctx.fillText(prefix, padX, startY + 16);
+          });
+          lines.forEach((line, idx) => {
+            const ly = startY + 16 + idx * 25;
+            ops.push((ctx) => {
+              ctx.fillStyle = COLORS.body;
+              ctx.font = `400 14.5px ${FONT_SANS}`;
+              ctx.fillText(line, padX + indent, ly);
+            });
+          });
+          y += lines.length * 25 + 8;
+        } else if (blk.type === 'hr') {
+          const hy = y + 8;
+          ops.push((ctx) => {
+            ctx.strokeStyle = COLORS.border;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padX + contentW * 0.3, hy);
+            ctx.lineTo(padX + contentW * 0.7, hy);
+            ctx.stroke();
+          });
+          y += 22;
+        } else if (blk.type === 'img' && blk.img) {
+          const ratio = blk.img.naturalHeight / blk.img.naturalWidth;
+          const drawW = contentW;
+          const drawH = Math.min(420, Math.round(drawW * ratio));
+          const imgY = y + 4;
+          const imgRef = blk.img;
+          ops.push((ctx) => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(padX, imgY, drawW, drawH, 6);
+            ctx.clip();
+            ctx.drawImage(imgRef, padX, imgY, drawW, drawH);
+            ctx.restore();
+            ctx.strokeStyle = COLORS.border;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(padX + 0.5, imgY + 0.5, drawW - 1, drawH - 1, 6);
+            ctx.stroke();
+          });
+          y += drawH + 18;
+        }
+      }
+      y += 14;
+    }
+
+    const footerY = y;
+    const totalHeight = Math.max(options.mode === 'card' ? 420 : 480, footerY + footerHeight + 28);
+
+    // Pick DPR safely within mobile Safari canvas limits
+    const maxPixels = 14_000_000;
+    let dpr = 2;
+    if (width * totalHeight * dpr * dpr > maxPixels) {
+      dpr = Math.max(1, Math.floor(Math.sqrt(maxPixels / (width * totalHeight)) * 10) / 10);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(totalHeight * dpr);
+    const ctx = canvas.getContext('2d')!;
+    ctx.scale(dpr, dpr);
+    ctx.textBaseline = 'alphabetic';
+
+    drawFrameAndCropMarks(ctx, width, totalHeight);
+    for (const op of ops) op(ctx);
+    drawFooter(ctx, padX, contentW, footerY, options.author, options.host, options.url);
+
+    return canvas.toDataURL('image/png');
+  }
+
+  function initShareModal() {
+    const root = document.querySelector('[data-share-root]') as HTMLElement | null;
+    const modal = document.getElementById('share-modal');
+    if (!root || !modal) return;
+
+    const previewImg = document.getElementById('share-preview-img') as HTMLImageElement;
+    const loadingEl = document.getElementById('share-loading') as HTMLElement;
+    const excerptWrap = document.getElementById('share-excerpt-wrap') as HTMLElement;
+    const excerptInput = document.getElementById('share-excerpt-input') as HTMLTextAreaElement;
+    const excerptReset = document.getElementById('share-excerpt-reset') as HTMLButtonElement;
+    const downloadBtn = document.getElementById('share-download-btn') as HTMLButtonElement;
+    const copyLinkBtn = document.getElementById('share-copy-link-btn') as HTMLButtonElement;
+    const closeBtn = document.getElementById('share-close') as HTMLButtonElement;
+    const modeBtns = Array.from(document.querySelectorAll('[data-share-mode]')) as HTMLButtonElement[];
+
+    const title = root.dataset.title || document.title;
+    const date = root.dataset.date || '';
+    const eyebrow = root.dataset.eyebrow || '';
+    const slug = root.dataset.slug || 'post';
+    const author = root.dataset.author || 'Timothea';
+    const host = root.dataset.host || 'zheshijie.men';
+    const canonicalUrl = root.dataset.url || window.location.href;
+
+    // Pick a clean default excerpt from summary or first prose paragraph
+    const firstPara =
+      (document.querySelector('.editorial-prose p')?.textContent || '').trim();
+    const defaultExcerpt = (root.dataset.summary || firstPara || title).slice(0, 180);
+    excerptInput.value = defaultExcerpt;
+
+    let currentMode: ShareMode = 'full';
+    let currentDataUrl = '';
+    let renderToken = 0;
+
+    function updateModeTabs() {
+      for (const btn of modeBtns) {
+        const active = btn.dataset.shareMode === currentMode;
+        btn.classList.toggle('bg-[var(--bg-card)]', active);
+        btn.classList.toggle('text-[var(--text)]', active);
+        btn.classList.toggle('shadow-xs', active);
+        btn.classList.toggle('text-[var(--text-faint)]', !active);
+      }
+      excerptWrap.classList.toggle('hidden', currentMode !== 'card');
+    }
+
+    async function renderNow() {
+      const token = ++renderToken;
+      loadingEl.classList.remove('hidden');
+      previewImg.classList.add('hidden');
+      downloadBtn.disabled = true;
+
+      try {
+        const dataUrl = await renderShareCanvas({
+          mode: currentMode,
+          title,
+          date,
+          eyebrow,
+          excerpt: excerptInput.value,
+          url: canonicalUrl,
+          author,
+          host,
+        });
+        if (token !== renderToken) return;
+        currentDataUrl = dataUrl;
+        previewImg.src = dataUrl;
+        previewImg.classList.remove('hidden');
+        loadingEl.classList.add('hidden');
+        downloadBtn.disabled = false;
+      } catch (err) {
+        console.error('Failed to render share card:', err);
+        loadingEl.textContent = '生成失败，请刷新页面重试';
+      }
+    }
+
+    function openModal(mode: ShareMode) {
+      currentMode = mode;
+      updateModeTabs();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      renderNow();
+    }
+
+    function closeModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    // Attach all trigger buttons on the page
+    document.querySelectorAll('[data-open-share]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = ((btn as HTMLElement).dataset.openShare as ShareMode) || 'full';
+        openModal(mode);
+      });
+    });
+
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = (btn.dataset.shareMode as ShareMode) || 'full';
+        if (next !== currentMode) {
+          currentMode = next;
+          updateModeTabs();
+          renderNow();
+        }
+      });
+    });
+
+    let debounceTimer: number | undefined;
+    excerptInput.addEventListener('input', () => {
+      window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        if (currentMode === 'card') renderNow();
+      }, 250);
+    });
+
+    excerptReset.addEventListener('click', () => {
+      excerptInput.value = defaultExcerpt;
+      if (currentMode === 'card') renderNow();
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      if (!currentDataUrl) return;
+      const suffix = currentMode === 'full' ? '全文长图' : '摘要卡';
+      const link = document.createElement('a');
+      link.download = `${author}-${slug}-${suffix}.png`;
+      link.href = currentDataUrl;
+      link.click();
+    });
+
+    copyLinkBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(canonicalUrl);
+        copyLinkBtn.textContent = '已复制 ✓';
+        window.setTimeout(() => {
+          copyLinkBtn.textContent = '复制链接';
+        }, 1600);
+      } catch {
+        copyLinkBtn.textContent = '复制失败';
+      }
+    });
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+        closeModal();
+      }
+    });
+  }
+
+  initShareModal();
+</script>
