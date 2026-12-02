@@ -401,10 +401,18 @@ function cleanFlomoCard(rawCard) {
     }
 
     // 清理行内散落的 #公开 / #精选 / #project/... / #Grokbot/... 标签，保留正文
-    const cleanedLine = rawLine
+    let cleanedLine = rawLine
       .replace(/(?:^|\s)#(?:公开|精选|Grokbot|project|Area)(?:\/[^\s#]+)?(?=\s|$)/g, ' ')
-      .replace(/^(\s*)🕸️\s*/, '$1')
       .replace(/\s+$/, '');
+
+    // 将 🕸️ 替换为「我的感想」
+    if (/^\s*🕸️\s*$/.test(cleanedLine)) {
+      cleanedLine = '\n**我的感想**';
+    } else if (/^\s*🕸️\s*/.test(cleanedLine)) {
+      cleanedLine = cleanedLine.replace(/^\s*🕸️\s*/, '\n**我的感想：**');
+    } else if (cleanedLine.includes('🕸️')) {
+      cleanedLine = cleanedLine.replace(/🕸️\s*/g, '我的感想：');
+    }
 
     keptLines.push(cleanedLine);
   }
