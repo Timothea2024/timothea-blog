@@ -45,10 +45,12 @@ const photosJson = JSON.stringify(photos);
           )}
         </div>
 
-        <!-- 底部一句短注 -->
-        <p class="mt-2.5 line-clamp-2 min-h-[34px] text-xs leading-relaxed text-[var(--text-muted)] group-hover:text-[var(--text)] transition-colors">
-          {photo.caption}
-        </p>
+        <!-- 底部一句短注（未写短注时自动隐藏，保持画面干净） -->
+        {photo.caption && (
+          <p class="mt-2.5 line-clamp-2 text-xs leading-relaxed text-[var(--text-muted)] group-hover:text-[var(--text)] transition-colors">
+            {photo.caption}
+          </p>
+        )}
       </button>
     ))}
   </div>

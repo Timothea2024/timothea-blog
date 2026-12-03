@@ -130,7 +130,71 @@ export function getMusicConfig(): MusicConfig {
 }
 
 export function getPhotosConfig(): PhotosConfig {
-  return readYaml<PhotosConfig>('photos.yaml');
+  const yamlConfig = readYaml<PhotosConfig>('photos.yaml');
+  const nearbyDir = path.join(process.cwd(), 'public', 'images', 'nearby');
+  if (!fs.existsSync(nearbyDir)) {
+    return yamlConfig;
+  }
+
+  const realImageRe = /\.(jpe?g|png|webp|avif|gif)$/i;
+  const realFiles = fs
+    .readdirSync(nearbyDir)
+    .filter((f) => realImageRe.test(f) && !f.startsWith('.'));
+
+  // 只要 public/images/nearby/ 里放了真实照片，就自动扫描展示，无需手动编辑 photos.yaml
+  if (realFiles.length === 0) {
+    return yamlConfig;
+  }
+
+  // 如果 photos.yaml 里对某张照片补充了说明，按文件名或路径合并保留
+  const metaBySrc = new Map<string, PhotoItem>();
+  for (const item of yamlConfig.photos ?? []) {
+    metaBySrc.set(item.src, item);
+    metaBySrc.set(path.basename(item.src), item);
+  }
+
+  const autoPhotos: Array<PhotoItem & { _sortKey: number }> = realFiles.map((file) => {
+    const fullPath = path.join(nearbyDir, file);
+    const stat = fs.statSync(fullPath);
+    const src = `/images/nearby/${encodeURIComponent(file)}`;
+    const override = metaBySrc.get(src) || metaBySrc.get(`/images/nearby/${file}`) || metaBySrc.get(file);
+
+    // 优先从文件名提取日期（如 2026-11-24 或 20261124），否则使用文件时间
+    const baseName = file.replace(/\.[^.]+$/, '');
+    const dashDate = baseName.match(/(\d{4})[-._](\d{2})[-._](\d{2})/);
+    const compactDate = baseName.match(/(20\d{2})(\d{2})(\d{2})/);
+    const d = stat.birthtimeMs > 0 ? new Date(stat.birthtimeMs) : new Date(stat.mtimeMs);
+    const inferredDate = dashDate
+      ? `${dashDate[1]}.${dashDate[2]}.${dashDate[3]}`
+      : compactDate
+        ? `${compactDate[1]}.${compactDate[2]}.${compactDate[3]}`
+        : formatDate(d);
+
+    // 如果文件名本身是中文或有意义的短语（非 IMG_1234 / UUID 等相机默认编号），自动当作短注
+    const cleanedName = baseName
+      .replace(/(20\d{2})[-._]?(\d{2})[-._]?(\d{2})[-._\s]*/, '')
+      .trim();
+    const looksLikeCameraId =
+      !cleanedName ||
+      /^(img|dsc|pxl|mmexport|wx_camera|wechatimg|screenshot|photo|image|pic|微信图片)[-_\s0-9a-f]*$/i.test(cleanedName) ||
+      /^[0-9a-f-]{16,}$/i.test(cleanedName);
+    const inferredCaption = looksLikeCameraId ? '' : cleanedName;
+
+    return {
+      src,
+      date: override?.date || inferredDate,
+      location: override?.location || '',
+      caption: override?.caption ?? inferredCaption,
+      _sortKey: stat.mtimeMs,
+    };
+  });
+
+  autoPhotos.sort((a, b) => b._sortKey - a._sortKey);
+
+  return {
+    subtitle: yamlConfig.subtitle,
+    photos: autoPhotos.map(({ _sortKey, ...rest }) => rest),
+  };
 }
 
 export function countChars(text: string): number {
