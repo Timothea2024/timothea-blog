@@ -57,17 +57,28 @@ export interface BookItem {
   wereadMatch?: string;
 }
 
+export interface MusicTrack {
+  title: string;
+  duration?: string;
+  audio?: string;
+}
+
+export interface MusicRecord {
+  id: string;
+  title: string;
+  artist: string;
+  year: string;
+  accent: string;
+  cover: string;
+  note?: string;
+  url?: string;
+  tracks: MusicTrack[];
+}
+
 export interface MusicConfig {
-  stationUrl: string;
-  stationLabel: string;
-  records: Array<{
-    title: string;
-    artist: string;
-    year: string;
-    url: string;
-    accent: string;
-    cover: string;
-  }>;
+  stationUrl?: string;
+  stationLabel?: string;
+  records: MusicRecord[];
 }
 
 export interface UnifiedPost {

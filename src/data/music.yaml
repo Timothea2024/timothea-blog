@@ -1,30 +1,81 @@
-# 03 循环播放中（纯展示 + 点击跳转原站收听，零音频维护成本）
-# 以后想换专辑或封面：改 title / artist / url，并把封面放到 public/images/music/ 填进 cover 即可
+# 03 循环播放中 & /music/ 黑胶唱机配置
+# 填入真实音频即可出声：
+# 1) 推荐托管到 Cloudflare R2（10GB 免费、零流量费），把公开直链填进下方 tracks[].audio
+# 2) 或将少量小体积 MP3/M4A 放进 public/audio/，填 "/audio/文件名.mp3"
+# 3) 封面图片放进 public/images/music/ 并填入 cover 路径；audio 留空时默认进入无声演示模式
 stationUrl: https://ilovenanjing.live/
-stationLabel: 在 ilovenanjing.live 收听
+stationLabel: 参考灵感 · ilovenanjing.live
 
 records:
-  - title: I Love Nanjing Live
-    artist: 李志 · 黑胶唱机
+  - id: nanjing-live
+    title: I Love Nanjing Live
+    artist: 李志 · 现场精选
     year: "LIVE"
-    url: https://ilovenanjing.live/
     accent: "#2c3e50"
     cover: /images/music/cover-1.svg
-  - title: 晚风与散步
+    note: 深夜散步与写周刊时最常循环的现场氛围。
+    url: https://ilovenanjing.live/
+    tracks:
+      - title: 天空之城（Live）
+        duration: "04:36"
+        audio: ""
+      - title: 梵高先生（Live）
+        duration: "05:18"
+        audio: ""
+      - title: 热河（Live）
+        duration: "05:42"
+        audio: ""
+      - title: 山阴路的夏天（Live）
+        duration: "05:05"
+        audio: ""
+
+  - id: evening-walk
+    title: 晚风与散步
     artist: 走路不看手机时听
     year: "SIDE A"
-    url: https://ilovenanjing.live/
     accent: "#3d4f41"
     cover: /images/music/cover-2.svg
-  - title: 深夜写周刊
+    note: 傍晚绕着小区和河边慢慢走一圈的背景声。
+    tracks:
+      - title: 傍晚的风
+        duration: "03:48"
+        audio: ""
+      - title: 路灯亮起来的时候
+        duration: "04:15"
+        audio: ""
+      - title: 回到附近
+        duration: "03:54"
+        audio: ""
+
+  - id: midnight-weekly
+    title: 深夜写周刊
     artist: 慢下来的背景声
     year: "SIDE B"
-    url: https://ilovenanjing.live/
     accent: "#5b4636"
     cover: /images/music/cover-3.svg
-  - title: 城市里的附近
-    artist: ilovenanjing.live
+    note: 关掉信息流、在纸本和键盘前整理思绪时放一张。
+    tracks:
+      - title: 纸页与钢笔
+        duration: "04:10"
+        audio: ""
+      - title: 满月升起之前
+        duration: "04:52"
+        audio: ""
+      - title: 关灯前的十分钟
+        duration: "03:36"
+        audio: ""
+
+  - id: nearby-fm
+    title: 城市里的附近
+    artist: Timothea FM
     year: "FM"
-    url: https://ilovenanjing.live/
     accent: "#3b3847"
     cover: /images/music/cover-4.svg
+    note: 留给以后慢慢往里添的私藏歌单。
+    tracks:
+      - title: 巷口清晨
+        duration: "03:25"
+        audio: ""
+      - title: 雨后梧桐
+        duration: "04:08"
+        audio: ""

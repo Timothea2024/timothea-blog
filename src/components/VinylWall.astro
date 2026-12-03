@@ -6,110 +6,431 @@ interface Props {
 }
 
 const { music } = Astro.props;
+const recordsJson = JSON.stringify(music.records);
+const firstRecord = music.records[0];
+const firstTrack = firstRecord?.tracks?.[0];
 ---
 
-<div class="vinyl-wall-widget">
-  <div class="flex gap-5 overflow-x-auto pb-3 pt-1 no-scrollbar snap-x">
+<div class="vinyl-mini-player rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 shadow-xs" data-mini-turntable>
+  <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
+    <!-- 左侧：迷你黑胶唱盘 + 可摆动唱臂 -->
+    <div class="relative mx-auto flex-none sm:mx-0">
+      <div class="relative flex h-[154px] w-[170px] items-center justify-start rounded-xl border border-[var(--border)] bg-[#ece7dc] p-2.5 shadow-inner dark:bg-[#191816]">
+        <!-- 33⅓ RPM 状态灯 -->
+        <span
+          data-mini-led
+          class="absolute bottom-2.5 left-2.5 h-1.5 w-1.5 rounded-full bg-zinc-400/60 transition-all duration-300"
+          title="33⅓ RPM"
+        ></span>
+
+        <!-- 黑胶唱片本体 -->
+        <div
+          data-mini-disc
+          class="mini-vinyl-disc relative flex h-[132px] w-[132px] items-center justify-center rounded-full shadow-lg"
+          style="background: radial-gradient(circle at center, #18181b 0%, #18181b 32%, #242428 33%, #141416 35%, #222226 42%, #141416 44%, #202024 52%, #141416 55%, #1e1e22 64%, #121214 68%, #1d1d21 78%, #111113 84%, #26262a 96%, #0c0c0e 100%);"
+        >
+          <!-- 唱片反光高光 -->
+          <div
+            class="pointer-events-none absolute inset-0 rounded-full opacity-25"
+            style="background: conic-gradient(from 35deg, transparent 0deg, rgba(255,255,255,0.4) 30deg, transparent 70deg, transparent 180deg, rgba(255,255,255,0.28) 215deg, transparent 255deg);"
+          ></div>
+
+          <!-- 中心专辑封面贴纸 -->
+          <div class="relative h-[54px] w-[54px] overflow-hidden rounded-full border-2 border-zinc-900/90 shadow-sm">
+            <img
+              data-mini-cover
+              src={firstRecord?.cover || '/images/music/cover-1.svg'}
+              alt={firstRecord?.title || 'Album Cover'}
+              class="h-full w-full object-cover"
+            />
+            <span class="absolute top-1/2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-zinc-400/60 bg-zinc-900"></span>
+          </div>
+        </div>
+
+        <!-- 金属质感摆动唱臂 -->
+        <div
+          data-mini-arm
+          class="mini-tonearm pointer-events-none absolute top-2.5 right-2.5 z-20 h-[108px] w-[38px]"
+        >
+          <!-- 唱臂底座转轴 -->
+          <div class="absolute top-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border border-zinc-400/50 bg-gradient-to-br from-zinc-200 to-zinc-400 shadow-sm dark:from-zinc-600 dark:to-zinc-800">
+            <div class="h-3 w-3 rounded-full bg-zinc-600 dark:bg-zinc-300"></div>
+          </div>
+          <!-- 唱臂杆 + 唱头 -->
+          <svg class="h-full w-full overflow-visible" viewBox="0 0 38 108" fill="none">
+            <path
+              d="M24 14 L22 68 Q21 82 10 92"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              class="text-zinc-500 dark:text-zinc-300"
+            />
+            <rect x="4" y="88" width="11" height="16" rx="2" transform="rotate(34 9.5 96)" class="fill-zinc-800 dark:fill-zinc-200" />
+            <circle cx="6" cy="102" r="1.4" class="fill-amber-500" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：播放信息 + 进度条 + 控制按钮 -->
+    <div class="min-w-0 flex-1">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 text-[11px] font-mono-num text-[var(--text-faint)]">
+            <span data-mini-album>{firstRecord?.title}</span>
+            <span>·</span>
+            <span data-mini-year>{firstRecord?.year}</span>
+          </div>
+          <div data-mini-track class="mt-1 truncate text-base font-medium text-[var(--text)]">
+            {firstTrack?.title || firstRecord?.title}
+          </div>
+          <div data-mini-artist class="mt-0.5 truncate text-xs text-[var(--text-muted)]">
+            {firstRecord?.artist}
+          </div>
+        </div>
+        <a
+          href="/music/"
+          class="flex-none rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+        >
+          完整唱机 ↗
+        </a>
+      </div>
+
+      <!-- 进度条 -->
+      <div class="mt-3.5">
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value="0"
+          step="0.5"
+          data-mini-seek
+          aria-label="播放进度"
+          class="vinyl-range w-full cursor-pointer"
+        />
+        <div class="mt-1 flex items-center justify-between text-[11px] font-mono-num text-[var(--text-faint)]">
+          <span data-mini-current>00:00</span>
+          <span data-mini-hint class="hidden text-[10px] font-sans text-amber-700/80 dark:text-amber-300/80">
+            演示模式 · 填入音频链接即可出声
+          </span>
+          <span data-mini-duration>{firstTrack?.duration || '04:00'}</span>
+        </div>
+      </div>
+
+      <!-- 播放控制 -->
+      <div class="mt-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            data-mini-prev
+            aria-label="上一首"
+            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            data-mini-play
+            aria-label="播放或暂停"
+            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--text)] text-[var(--bg)] shadow-xs transition-transform active:scale-95"
+          >
+            <svg data-icon-play class="ml-0.5 h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <svg data-icon-pause class="hidden h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            data-mini-next
+            aria-label="下一首"
+            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+            </svg>
+          </button>
+        </div>
+
+        <span data-mini-track-index class="font-mono-num text-[11px] text-[var(--text-faint)]">
+          01 / {String(firstRecord?.tracks?.length || 1).padStart(2, '0')}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部紧凑专辑切换条 -->
+  <div class="mt-4 flex gap-2.5 overflow-x-auto border-t border-[var(--border)] pt-3.5 no-scrollbar">
     {music.records.map((rec, idx) => (
-      <a
-        href={rec.url || music.stationUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-vinyl-item
-        data-title={rec.title}
-        data-artist={rec.artist}
-        data-url={rec.url || music.stationUrl}
-        class="group relative flex-none w-[164px] snap-start focus:outline-none"
+      <button
+        type="button"
+        data-mini-record-btn={idx}
+        class:list={[
+          'flex flex-none cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-all',
+          idx === 0
+            ? 'border-[var(--text)] bg-[var(--bg)]'
+            : 'border-[var(--border)] bg-[var(--bg-subtle)]/60 hover:border-[var(--border-strong)]',
+        ]}
       >
-        <div class="relative h-[152px] w-[152px]">
-          <!-- 悬停时从封套右侧滑出的黑胶唱片 -->
-          <div
-            class="absolute top-2 left-3 h-[136px] w-[136px] rounded-full bg-zinc-900 shadow-md transition-transform duration-300 ease-out group-hover:translate-x-5 group-hover:rotate-45 dark:bg-zinc-950 flex items-center justify-center"
-            style="background-image: repeating-radial-gradient(circle at center, #18181b 0px, #18181b 3px, #27272a 4px, #18181b 5px);"
-          >
-            <div
-              class="h-10 w-10 rounded-full border border-white/15 flex items-center justify-center"
-              style={`background-color: ${rec.accent}`}
-            >
-              <div class="h-2.5 w-2.5 rounded-full bg-zinc-950"></div>
-            </div>
-          </div>
-
-          <!-- 唱片封套 -->
-          <div
-            class="relative z-10 h-[152px] w-[152px] overflow-hidden rounded-xl border border-[var(--border-strong)] shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5 flex flex-col justify-between p-3.5 text-white"
-            style={rec.cover ? undefined : `background: linear-gradient(135deg, ${rec.accent}, #18181b);`}
-          >
-            {rec.cover ? (
-              <img
-                src={rec.cover}
-                alt={rec.title}
-                referrerpolicy="no-referrer"
-                class="absolute inset-0 h-full w-full object-cover"
-              />
-            ) : (
-              <>
-                <div class="flex items-center justify-between text-[10px] font-mono-num uppercase tracking-wider text-white/70">
-                  <span>{rec.year}</span>
-                  <span>↗</span>
-                </div>
-                <div>
-                  <div class="text-sm font-medium leading-snug line-clamp-2">{rec.title}</div>
-                  <div class="mt-1 text-[11px] text-white/70 truncate">{rec.artist}</div>
-                </div>
-              </>
-            )}
-
-            <span
-              class="absolute bottom-2.5 right-2.5 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-[11px] text-white backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity"
-            >
-              ↗
-            </span>
-          </div>
+        <img
+          src={rec.cover}
+          alt={rec.title}
+          class="h-7 w-7 rounded-md object-cover shadow-xs"
+        />
+        <div class="max-w-[110px]">
+          <div class="truncate text-[11px] font-medium text-[var(--text)]">{rec.title}</div>
+          <div class="truncate text-[10px] text-[var(--text-faint)]">{rec.tracks.length} 首</div>
         </div>
-
-        <div class="mt-2.5 pr-2">
-          <div class="text-xs font-medium text-[var(--text)] truncate group-hover:underline underline-offset-4">
-            {rec.title}
-          </div>
-          <div class="mt-0.5 text-[11px] text-[var(--text-faint)] truncate">{rec.artist}</div>
-        </div>
-      </a>
+      </button>
     ))}
   </div>
 
-  {music.records[0] && (
-    <div class="mt-2 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs">
-      <div class="min-w-0 truncate">
-        <span id="vw-title" class="font-medium text-[var(--text)]">{music.records[0].title}</span>
-        <span id="vw-artist" class="ml-2 text-[var(--text-faint)]">{music.records[0].artist}</span>
-      </div>
-      <a
-        id="vw-link"
-        href={music.records[0].url || music.stationUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="flex-none text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
-      >
-        前往收听 ↗
-      </a>
-    </div>
-  )}
+  <audio data-mini-audio preload="none"></audio>
 </div>
 
-<script is:inline>
-  (() => {
-    const items = document.querySelectorAll('[data-vinyl-item]');
-    const titleEl = document.getElementById('vw-title');
-    const artistEl = document.getElementById('vw-artist');
-    const linkEl = document.getElementById('vw-link');
+<style>
+  @keyframes vinylSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .mini-vinyl-disc {
+    animation: vinylSpin 14s linear infinite;
+    animation-play-state: paused;
+  }
+  .mini-vinyl-disc.is-spinning {
+    animation-play-state: running;
+  }
+  .mini-tonearm {
+    transform-origin: 24px 14px;
+    transform: rotate(-24deg);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mini-tonearm.is-dropped {
+    transform: rotate(2deg);
+  }
+  .vinyl-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    outline: none;
+  }
+  .vinyl-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    background: var(--text);
+    cursor: pointer;
+  }
+</style>
 
-    items.forEach((el) => {
-      el.addEventListener('mouseenter', () => {
-        if (titleEl) titleEl.textContent = el.dataset.title || '';
-        if (artistEl) artistEl.textContent = el.dataset.artist || '';
-        if (linkEl && el.dataset.url) linkEl.href = el.dataset.url;
+<script is:inline define:vars={{ recordsJson }}>
+  (() => {
+    const records = JSON.parse(recordsJson || '[]');
+    const root = document.querySelector('[data-mini-turntable]');
+    if (!root || !records.length) return;
+
+    const audio = root.querySelector('[data-mini-audio]');
+    const disc = root.querySelector('[data-mini-disc]');
+    const arm = root.querySelector('[data-mini-arm]');
+    const led = root.querySelector('[data-mini-led]');
+    const coverEl = root.querySelector('[data-mini-cover]');
+    const albumEl = root.querySelector('[data-mini-album]');
+    const yearEl = root.querySelector('[data-mini-year]');
+    const trackEl = root.querySelector('[data-mini-track]');
+    const artistEl = root.querySelector('[data-mini-artist]');
+    const seekEl = root.querySelector('[data-mini-seek]');
+    const curEl = root.querySelector('[data-mini-current]');
+    const durEl = root.querySelector('[data-mini-duration]');
+    const hintEl = root.querySelector('[data-mini-hint]');
+    const idxEl = root.querySelector('[data-mini-track-index]');
+    const playBtn = root.querySelector('[data-mini-play]');
+    const iconPlay = root.querySelector('[data-icon-play]');
+    const iconPause = root.querySelector('[data-icon-pause]');
+    const prevBtn = root.querySelector('[data-mini-prev]');
+    const nextBtn = root.querySelector('[data-mini-next]');
+    const recBtns = Array.from(root.querySelectorAll('[data-mini-record-btn]'));
+
+    let recIdx = 0;
+    let trackIdx = 0;
+    let isPlaying = false;
+    let simTimer = null;
+    let simSec = 0;
+
+    function parseDurationSec(str) {
+      if (!str || !str.includes(':')) return 240;
+      const [m, s] = str.split(':').map(Number);
+      return (m || 0) * 60 + (s || 0) || 240;
+    }
+
+    function fmtTime(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function stopSim() {
+      if (simTimer) {
+        clearInterval(simTimer);
+        simTimer = null;
+      }
+    }
+
+    function syncVisualState() {
+      disc?.classList.toggle('is-spinning', isPlaying);
+      arm?.classList.toggle('is-dropped', isPlaying);
+      if (led) {
+        led.classList.toggle('bg-amber-500', isPlaying);
+        led.classList.toggle('shadow-[0_0_8px_rgba(245,158,11,0.8)]', isPlaying);
+        led.classList.toggle('bg-zinc-400/60', !isPlaying);
+      }
+      iconPlay?.classList.toggle('hidden', isPlaying);
+      iconPause?.classList.toggle('hidden', !isPlaying);
+    }
+
+    function loadTrack(autoPlay) {
+      stopSim();
+      audio.pause();
+      const rec = records[recIdx];
+      const tracks = rec.tracks || [];
+      const track = tracks[trackIdx] || { title: rec.title, duration: '04:00', audio: '' };
+
+      if (coverEl) coverEl.src = rec.cover;
+      if (albumEl) albumEl.textContent = rec.title;
+      if (yearEl) yearEl.textContent = rec.year;
+      if (trackEl) trackEl.textContent = track.title;
+      if (artistEl) artistEl.textContent = rec.artist;
+      if (durEl) durEl.textContent = track.duration || '04:00';
+      if (curEl) curEl.textContent = '00:00';
+      if (seekEl) seekEl.value = '0';
+      if (idxEl) {
+        idxEl.textContent = `${String(trackIdx + 1).padStart(2, '0')} / ${String(tracks.length || 1).padStart(2, '0')}`;
+      }
+
+      recBtns.forEach((btn, i) => {
+        const active = i === recIdx;
+        btn.classList.toggle('border-[var(--text)]', active);
+        btn.classList.toggle('bg-[var(--bg)]', active);
+        btn.classList.toggle('border-[var(--border)]', !active);
+      });
+
+      simSec = 0;
+      const hasAudio = Boolean((track.audio || '').trim());
+      if (hasAudio) {
+        audio.src = track.audio;
+        hintEl?.classList.add('hidden');
+      } else {
+        audio.removeAttribute('src');
+      }
+
+      if (autoPlay) {
+        startPlayback();
+      } else {
+        isPlaying = false;
+        syncVisualState();
+      }
+    }
+
+    function startPlayback() {
+      const rec = records[recIdx];
+      const track = (rec.tracks || [])[trackIdx] || {};
+      const hasAudio = Boolean((track.audio || '').trim());
+
+      if (hasAudio) {
+        hintEl?.classList.add('hidden');
+        audio.play().then(() => {
+          isPlaying = true;
+          syncVisualState();
+        }).catch(() => {
+          isPlaying = false;
+          syncVisualState();
+        });
+      } else {
+        hintEl?.classList.remove('hidden');
+        isPlaying = true;
+        syncVisualState();
+        stopSim();
+        const total = parseDurationSec(track.duration);
+        simTimer = setInterval(() => {
+          simSec += 1;
+          if (simSec >= total) {
+            nextTrack(true);
+            return;
+          }
+          if (curEl) curEl.textContent = fmtTime(simSec);
+          if (seekEl) seekEl.value = String((simSec / total) * 100);
+        }, 1000);
+      }
+    }
+
+    function pausePlayback() {
+      stopSim();
+      audio.pause();
+      isPlaying = false;
+      syncVisualState();
+    }
+
+    function nextTrack(autoPlay) {
+      const tracks = records[recIdx].tracks || [];
+      if (trackIdx + 1 < tracks.length) {
+        trackIdx += 1;
+      } else {
+        recIdx = (recIdx + 1) % records.length;
+        trackIdx = 0;
+      }
+      loadTrack(autoPlay);
+    }
+
+    function prevTrack(autoPlay) {
+      if (trackIdx > 0) {
+        trackIdx -= 1;
+      } else {
+        recIdx = (recIdx - 1 + records.length) % records.length;
+        trackIdx = Math.max(0, (records[recIdx].tracks || []).length - 1);
+      }
+      loadTrack(autoPlay);
+    }
+
+    playBtn?.addEventListener('click', () => {
+      if (isPlaying) pausePlayback();
+      else startPlayback();
+    });
+    nextBtn?.addEventListener('click', () => nextTrack(isPlaying));
+    prevBtn?.addEventListener('click', () => prevTrack(isPlaying));
+
+    recBtns.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        recIdx = idx;
+        trackIdx = 0;
+        loadTrack(true);
       });
     });
+
+    seekEl?.addEventListener('input', () => {
+      const pct = Number(seekEl.value) / 100;
+      const track = (records[recIdx].tracks || [])[trackIdx] || {};
+      if (audio.src && audio.duration) {
+        audio.currentTime = pct * audio.duration;
+      } else {
+        const total = parseDurationSec(track.duration);
+        simSec = Math.floor(pct * total);
+        if (curEl) curEl.textContent = fmtTime(simSec);
+      }
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      if (curEl) curEl.textContent = fmtTime(audio.currentTime);
+      if (durEl) durEl.textContent = fmtTime(audio.duration);
+      if (seekEl) seekEl.value = String((audio.currentTime / audio.duration) * 100);
+    });
+    audio.addEventListener('ended', () => nextTrack(true));
   })();
 </script>
