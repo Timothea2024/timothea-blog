@@ -107,9 +107,27 @@ function cleanBody(body, volSlug) {
     return '';
   });
 
-  // 6. 收拢多余空行
+  // 6. 自动将 ==标黄== 与 **加粗** 转为网站稳定可识别的 HTML 标签（避开代码块）
+  text = normalizeInlineMarkdown(text);
+
+  // 7. 收拢多余空行
   text = text.replace(/\n{3,}/g, '\n\n').trim();
   return text + '\n';
+}
+
+function normalizeInlineMarkdown(text) {
+  const segments = text.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  return segments
+    .map((seg, idx) => {
+      if (idx % 2 === 1) return seg;
+      let s = seg;
+      // 1) ==标黄== -> <mark>标黄</mark>（Obsidian / Flomo 高亮语法）
+      s = s.replace(/==([^\n=](?:[^\n]*?[^\n=])?)==/g, '<mark>$1</mark>');
+      // 2) **加粗** -> <strong>加粗</strong>（解决 CommonMark 遇中文引号/问号/括号时不解析加粗的问题）
+      s = s.replace(/\*\*([^\n*](?:[^\n]*?[^\n*])?)\*\*/g, '<strong>$1</strong>');
+      return s;
+    })
+    .join('');
 }
 
 function extractSummary(body, fallbackTitle) {
@@ -132,6 +150,8 @@ function extractSummary(body, fallbackTitle) {
       continue;
     }
     const plain = line
+      .replace(/<[^>]+>/g, '')
+      .replace(/==([^=]+)==/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/[*_`🕸️]/g, '')
       .trim();
