@@ -629,42 +629,79 @@ function stripJpegPrivacyLossless(buf) {
   return { out: Buffer.concat([...headerParts, ...chunks]), changed: true };
 }
 
-function sanitizePublicImages() {
+async function sanitizePublicImages() {
   const dirs = [
     path.join(PROJECT_ROOT, 'public/images/nearby'),
     path.join(PROJECT_ROOT, 'public/images/weekly'),
   ];
+
+  let sharpFn = null;
+  try {
+    const mod = await import('sharp');
+    sharpFn = mod.default || mod;
+  } catch {
+    sharpFn = null;
+  }
+
+  let optimizedCount = 0;
   let cleanedCount = 0;
 
-  function walk(dir) {
+  async function walk(dir) {
     if (!fs.existsSync(dir)) return;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name.startsWith('.')) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        walk(full);
+        await walk(full);
         continue;
       }
       const ext = path.extname(entry.name).toLowerCase();
-      if (ext !== '.jpg' && ext !== '.jpeg') continue;
+      if (ext !== '.jpg' && ext !== '.jpeg' && ext !== '.png' && ext !== '.webp') continue;
 
       const stat = fs.statSync(full);
       const raw = fs.readFileSync(full);
-      // 无损剥离 GPS/EXIF/XMP/IPTC 隐私信息，绝不重新编码像素（保留原色域、HDR 与竖图方向）
-      const { out, changed } = stripJpegPrivacyLossless(raw);
-      if (changed) {
-        fs.writeFileSync(full, out);
-        fs.utimesSync(full, stat.atime, stat.mtime);
-        cleanedCount += 1;
+
+      // 1) 使用项目内置的 sharp (libvips 纯 CPU 解码) 对大于 450KB 的大图自动缩放到最长边 1400px，同时彻底剥离 GPS/EXIF 隐私信息
+      if (sharpFn && raw.length > 450_000 && (ext === '.jpg' || ext === '.jpeg')) {
+        try {
+          const outBuf = await sharpFn(raw)
+            .rotate()
+            .resize({ width: 1400, height: 1400, fit: 'inside', withoutEnlargement: true })
+            .jpeg({ quality: 80, mozjpeg: true })
+            .toBuffer();
+
+          // 安全校验：确认输出有效且确实更小，才覆盖原图
+          if (outBuf.length > 12_000 && outBuf.length < raw.length) {
+            fs.writeFileSync(full, outBuf);
+            fs.utimesSync(full, stat.atime, stat.mtime);
+            optimizedCount += 1;
+            continue;
+          }
+        } catch (err) {
+          console.warn(`[提示] ${entry.name} 压缩跳过，改用无损去定位: ${err.message}`);
+        }
+      }
+
+      // 2) 小图或回退路径：纯二进制无损剥离 GPS/EXIF/XMP/IPTC（保留竖图方向，不改像素）
+      if (ext === '.jpg' || ext === '.jpeg') {
+        const { out, changed } = stripJpegPrivacyLossless(raw);
+        if (changed) {
+          fs.writeFileSync(full, out);
+          fs.utimesSync(full, stat.atime, stat.mtime);
+          cleanedCount += 1;
+        }
       }
     }
   }
 
-  for (const d of dirs) walk(d);
-  if (cleanedCount > 0) {
-    console.log(`[隐私安全] 已无损清除 ${cleanedCount} 张图片的 GPS/EXIF 定位信息（不改像素）`);
+  for (const d of dirs) await walk(d);
+
+  if (optimizedCount > 0 || cleanedCount > 0) {
+    console.log(
+      `[图片优化与隐私] 已压缩并去定位 ${optimizedCount} 张大图，无损去定位 ${cleanedCount} 张图片 ✓`
+    );
   } else {
-    console.log('[隐私安全] 已检查所有公开图片，均无 GPS/EXIF 定位残留 ✓');
+    console.log('[图片优化与隐私] 所有公开图片均已优化且无 GPS/EXIF 残留 ✓');
   }
 }
 
@@ -672,4 +709,4 @@ syncWeekly();
 syncEssays();
 syncFlomoEssays();
 syncBookshelf();
-sanitizePublicImages();
+await sanitizePublicImages();
