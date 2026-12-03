@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import yaml from 'js-yaml';
 
 const DEFAULT_VAULT = path.join(
@@ -518,7 +519,123 @@ function syncFlomoEssays() {
   console.log(`[完成] 已从 Flomo 同步 ${count} 篇带 #公开 标签的随笔`);
 }
 
+function hasJpegPrivacyMetadata(buf) {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return false;
+  let i = 2;
+  while (i + 4 <= buf.length) {
+    if (buf[i] !== 0xff) break;
+    const marker = buf[i + 1];
+    if (marker === 0xda || marker === 0xd9) break;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      i += 2;
+      continue;
+    }
+    const len = buf.readUInt16BE(i + 2);
+    // APP1 (EXIF/GPS/XMP), APP13 (IPTC), COM
+    if (marker === 0xe1 || marker === 0xed || marker === 0xfe) return true;
+    i += 2 + len;
+  }
+  return false;
+}
+
+function stripJpegPrivacyMetadata(buf) {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return buf;
+  const chunks = [Buffer.from([0xff, 0xd8])];
+  let i = 2;
+  while (i < buf.length) {
+    if (buf[i] !== 0xff) {
+      chunks.push(buf.subarray(i));
+      break;
+    }
+    const marker = buf[i + 1];
+    if (marker === 0xda) {
+      chunks.push(buf.subarray(i));
+      break;
+    }
+    if (marker === 0xd9) {
+      chunks.push(buf.subarray(i, i + 2));
+      break;
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      chunks.push(buf.subarray(i, i + 2));
+      i += 2;
+      continue;
+    }
+    if (i + 4 > buf.length) {
+      chunks.push(buf.subarray(i));
+      break;
+    }
+    const len = buf.readUInt16BE(i + 2);
+    const segEnd = i + 2 + len;
+    if (marker !== 0xe1 && marker !== 0xed && marker !== 0xfe) {
+      chunks.push(buf.subarray(i, segEnd));
+    }
+    i = segEnd;
+  }
+  return Buffer.concat(chunks);
+}
+
+function sanitizePublicImages() {
+  const dirs = [
+    path.join(PROJECT_ROOT, 'public/images/nearby'),
+    path.join(PROJECT_ROOT, 'public/images/weekly'),
+  ];
+  const hasSips = fs.existsSync('/usr/bin/sips');
+  let cleanedCount = 0;
+
+  function walk(dir) {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      const ext = path.extname(entry.name).toLowerCase();
+      if (!['.jpg', '.jpeg', '.heic', '.heif'].includes(ext)) continue;
+
+      const stat = fs.statSync(full);
+      const origAtime = stat.atime;
+      const origMtime = stat.mtime;
+      let targetPath = full;
+
+      // 自动把 iPhone .heic 转为 .jpg
+      if ((ext === '.heic' || ext === '.heif') && hasSips) {
+        const jpgPath = full.replace(/\.(heic|heif)$/i, '.jpg');
+        execFileSync('/usr/bin/sips', ['-Z', '1800', '-s', 'format', 'jpeg', '-s', 'formatOptions', '84', full, '--out', jpgPath], { stdio: 'ignore' });
+        fs.unlinkSync(full);
+        targetPath = jpgPath;
+      }
+
+      const raw = fs.readFileSync(targetPath);
+      const hasMeta = hasJpegPrivacyMetadata(raw);
+      const oversized = raw.length > 1_200_000;
+
+      if (hasMeta || oversized) {
+        if (hasSips) {
+          // 先用 sips 固化旋转方向并限制最长边 1800px，避免清除 EXIF 后竖图倒转
+          execFileSync('/usr/bin/sips', ['-Z', '1800', '-s', 'format', 'jpeg', '-s', 'formatOptions', '84', targetPath], { stdio: 'ignore' });
+        }
+        const baked = fs.readFileSync(targetPath);
+        const stripped = stripJpegPrivacyMetadata(baked);
+        fs.writeFileSync(targetPath, stripped);
+        fs.utimesSync(targetPath, origAtime, origMtime);
+        cleanedCount += 1;
+      }
+    }
+  }
+
+  for (const d of dirs) walk(d);
+  if (cleanedCount > 0) {
+    console.log(`[隐私安全] 已自动清除 ${cleanedCount} 张图片的 GPS/EXIF 定位信息并优化体积`);
+  } else {
+    console.log('[隐私安全] 已检查所有公开图片，均无 GPS/EXIF 定位残留 ✓');
+  }
+}
+
 syncWeekly();
 syncEssays();
 syncFlomoEssays();
 syncBookshelf();
+sanitizePublicImages();
