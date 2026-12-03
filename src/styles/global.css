@@ -201,6 +201,28 @@
   color: var(--text);
 }
 
+.editorial-prose mark {
+  background-color: rgba(246, 214, 108, 0.48);
+  color: inherit;
+  padding: 0.06rem 0.26rem;
+  margin: 0 0.04rem;
+  border-radius: 0.25rem;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.dark .editorial-prose mark {
+  background-color: rgba(245, 197, 66, 0.24);
+  color: #f7eed6;
+}
+
+.editorial-prose u {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: rgba(217, 155, 58, 0.65);
+}
+
 .editorial-prose code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.88em;
