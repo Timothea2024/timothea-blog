@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -198,6 +199,59 @@
 .editorial-prose strong {
   font-weight: 600;
   color: var(--text);
+}
+
+.editorial-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  padding: 0.12rem 0.38rem;
+}
+
+.editorial-prose pre {
+  margin: 1.4rem 0;
+  padding: 1rem 1.15rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.editorial-prose pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+.dark .astro-code,
+.dark .astro-code span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+}
+
+.editorial-prose table {
+  width: 100%;
+  margin: 1.4rem 0;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  display: block;
+  overflow-x: auto;
+}
+
+.editorial-prose th,
+.editorial-prose td {
+  border: 1px solid var(--border);
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+}
+
+.editorial-prose th {
+  background-color: var(--bg-subtle);
+  font-weight: 600;
 }
 
 /* 隐藏横向滚动条但保留手势滚动 */

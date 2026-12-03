@@ -269,6 +269,9 @@ const {
       } else if (tag === 'BLOCKQUOTE') {
         const text = (el.textContent || '').trim();
         if (text) blocks.push({ type: 'blockquote', text });
+      } else if (tag === 'PRE') {
+        const text = (el.textContent || '').trim();
+        if (text) blocks.push({ type: 'blockquote', text });
       } else if (tag === 'UL' || tag === 'OL') {
         const items = Array.from(el.querySelectorAll(':scope > li'));
         items.forEach((li, idx) => {
@@ -602,22 +605,27 @@ const {
           });
           y += 22;
         } else if (blk.type === 'img' && blk.img) {
-          const ratio = blk.img.naturalHeight / blk.img.naturalWidth;
-          const drawW = contentW;
-          const drawH = Math.min(420, Math.round(drawW * ratio));
+          const maxImgH = 420;
+          const scale = Math.min(
+            contentW / blk.img.naturalWidth,
+            maxImgH / blk.img.naturalHeight
+          );
+          const drawW = Math.round(blk.img.naturalWidth * scale);
+          const drawH = Math.round(blk.img.naturalHeight * scale);
+          const imgX = Math.round(padX + (contentW - drawW) / 2);
           const imgY = y + 4;
           const imgRef = blk.img;
           ops.push((ctx) => {
             ctx.save();
             ctx.beginPath();
-            ctx.roundRect(padX, imgY, drawW, drawH, 6);
+            ctx.roundRect(imgX, imgY, drawW, drawH, 6);
             ctx.clip();
-            ctx.drawImage(imgRef, padX, imgY, drawW, drawH);
+            ctx.drawImage(imgRef, imgX, imgY, drawW, drawH);
             ctx.restore();
             ctx.strokeStyle = COLORS.border;
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.roundRect(padX + 0.5, imgY + 0.5, drawW - 1, drawH - 1, 6);
+            ctx.roundRect(imgX + 0.5, imgY + 0.5, drawW - 1, drawH - 1, 6);
             ctx.stroke();
           });
           y += drawH + 18;

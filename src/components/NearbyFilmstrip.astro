@@ -8,53 +8,92 @@ interface Props {
 
 const { photos, subtitle } = Astro.props;
 const photosJson = JSON.stringify(photos);
+const firstPhoto = photos[0];
 ---
 
 <div class="nearby-filmstrip" data-filmstrip-root>
-  {subtitle && (
-    <p class="mb-3.5 text-xs text-[var(--text-faint)]">{subtitle}</p>
-  )}
-
-  <!-- 横向胶片明信片滚动墙 -->
-  <div class="flex gap-4 overflow-x-auto pb-3 pt-1 no-scrollbar snap-x">
-    {photos.map((photo, idx) => (
+  <div class="mb-1 flex items-center justify-between gap-3">
+    <p class="text-xs text-[var(--text-faint)]">
+      {subtitle || '慢下来，看看身边的日常。'}
+    </p>
+    <div class="flex flex-none items-center gap-1.5 text-xs text-[var(--text-faint)]">
+      <span class="font-mono-num mr-1">共 {photos.length} 张</span>
       <button
         type="button"
-        data-film-item={idx}
-        aria-label={`查看大图：${photo.caption}`}
-        class="group relative flex-none w-[232px] cursor-pointer snap-start rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-2.5 text-left shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-sm focus:outline-none"
+        data-strip-prev
+        aria-label="上一张照片"
+        class="hidden sm:inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
       >
-        <!-- 顶部胶片帧编号 -->
-        <div class="mb-2 flex items-center justify-between font-mono-num text-[10px] text-[var(--text-faint)]">
-          <span>FRAME {String(idx + 1).padStart(2, '0')}</span>
-          <span>{photo.date}</span>
-        </div>
-
-        <!-- 4:3 照片画面 -->
-        <div class="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-[var(--border)]/80 bg-[var(--bg-subtle)]">
-          <img
-            src={photo.src}
-            alt={photo.caption}
-            loading={idx < 3 ? 'eager' : 'lazy'}
-            decoding="async"
-            class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-          />
-          {photo.location && (
-            <span class="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-0.5 text-[10px] text-white/95 backdrop-blur-xs">
-              {photo.location}
-            </span>
-          )}
-        </div>
-
-        <!-- 底部一句短注（未写短注时自动隐藏，保持画面干净） -->
-        {photo.caption && (
-          <p class="mt-2.5 line-clamp-2 text-xs leading-relaxed text-[var(--text-muted)] group-hover:text-[var(--text)] transition-colors">
-            {photo.caption}
-          </p>
-        )}
+        ←
       </button>
-    ))}
+      <button
+        type="button"
+        data-strip-next
+        aria-label="下一张照片"
+        class="hidden sm:inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+      >
+        →
+      </button>
+    </div>
   </div>
+
+  <!-- 原生 macOS Dock 质感照片胶片墙（1:1 实时跟手近 1.9x 主峰放大 + 边缘平滑连续翻页） -->
+  <div
+    data-strip-track
+    class="relative overflow-x-auto no-scrollbar pt-24 pb-3"
+  >
+    <div data-strip-rail class="relative inline-flex min-w-full items-end gap-2.5 px-20 pb-3.5">
+      {photos.map((photo, idx) => (
+        <button
+          type="button"
+          data-film-item={idx}
+          aria-label={photo.caption ? `查看大图：${photo.caption}` : `查看大图：${photo.date}`}
+          class:list={[
+            'film-card group relative flex-none w-[94px] sm:w-[100px] cursor-pointer text-left focus:outline-none',
+            idx === 0 ? 'is-active' : '',
+          ]}
+        >
+          <div data-film-body class="film-card-body relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-black/10 bg-[var(--bg-subtle)] dark:border-white/12">
+            <img
+              src={photo.thumb || photo.src}
+              alt={photo.caption || `身边的附近 · ${photo.date}`}
+              loading={idx < 8 ? 'eager' : 'lazy'}
+              decoding="async"
+              class="h-full w-full object-cover"
+            />
+            {photo.location && (
+              <span class="absolute bottom-1.5 left-1.5 rounded bg-black/50 px-1.5 py-0.5 text-[9px] text-white/95 backdrop-blur-xs">
+                {photo.location}
+              </span>
+            )}
+          </div>
+        </button>
+      ))}
+
+      <!-- macOS Dock 磨砂底座托板与指示点 -->
+      <div class="film-dock-tray" aria-hidden="true"></div>
+      <div data-film-dot class="film-dock-dot" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <!-- 底部实时帧信息栏（随鼠标滑动即时更新，保持上方 Dock 画面纯粹） -->
+  {firstPhoto && (
+    <div class="mt-1 flex items-center justify-between gap-3 px-1 text-xs text-[var(--text-faint)]">
+      <div class="flex items-center gap-2 min-w-0">
+        <span data-strip-frame class="flex-none font-mono-num">
+          FRAME 01 / {String(photos.length).padStart(2, '0')}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span data-strip-date class="flex-none font-mono-num">{firstPhoto.date}</span>
+        <span data-strip-caption class="truncate text-[var(--text-muted)]">
+          {firstPhoto.caption || ''}
+        </span>
+      </div>
+      <span class="hidden sm:inline flex-none text-[11px] opacity-75">
+        移向右侧边缘自动连翻 · 点击看大图
+      </span>
+    </div>
+  )}
 
   <!-- 点击看大图 Lightbox 弹窗 -->
   <div
@@ -64,7 +103,10 @@ const photosJson = JSON.stringify(photos);
     aria-modal="true"
     aria-label="照片大图预览"
   >
-    <div class="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-[#1a1917] text-[#f3efe6] shadow-2xl">
+    <div
+      data-lb-panel
+      class="lb-panel relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-[#1a1917] text-[#f3efe6] shadow-2xl"
+    >
       <!-- 顶部信息与关闭 -->
       <div class="flex items-center justify-between border-b border-white/10 px-4 py-3 text-xs">
         <div class="flex items-center gap-2 font-mono-num text-white/65">
@@ -90,18 +132,18 @@ const photosJson = JSON.stringify(photos);
       </div>
 
       <!-- 大图画面 + 左右切换 -->
-      <div class="relative flex max-h-[68vh] items-center justify-center bg-black/40">
+      <div data-lb-stage class="relative flex max-h-[68vh] items-center justify-center overflow-hidden bg-black/40">
         <img
           data-lb-img
           src=""
           alt=""
-          class="max-h-[68vh] w-auto max-w-full object-contain"
+          class="lb-img max-h-[68vh] w-auto max-w-full object-contain"
         />
         <button
           type="button"
           data-lb-prev
           aria-label="上一张"
-          class="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white/85 backdrop-blur-xs transition-colors hover:bg-black/75 hover:text-white"
+          class="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white/85 backdrop-blur-xs transition-all hover:scale-105 hover:bg-black/75 hover:text-white active:scale-95"
         >
           ←
         </button>
@@ -109,19 +151,140 @@ const photosJson = JSON.stringify(photos);
           type="button"
           data-lb-next
           aria-label="下一张"
-          class="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white/85 backdrop-blur-xs transition-colors hover:bg-black/75 hover:text-white"
+          class="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white/85 backdrop-blur-xs transition-all hover:scale-105 hover:bg-black/75 hover:text-white active:scale-95"
         >
           →
         </button>
       </div>
 
-      <!-- 底部完整短注 -->
-      <div class="border-t border-white/10 px-5 py-3.5">
+      <!-- 底部完整短注（无短注时隐藏） -->
+      <div data-lb-caption-wrap class="hidden border-t border-white/10 px-5 py-3.5">
         <p data-lb-caption class="text-sm leading-relaxed text-white/90"></p>
       </div>
     </div>
   </div>
 </div>
+
+<style>
+  .film-card-body {
+    transform-origin: center bottom;
+    box-shadow:
+      0 3px 8px rgba(24, 24, 27, 0.12),
+      0 1px 2px rgba(24, 24, 27, 0.08);
+    transition: box-shadow 180ms ease;
+    will-change: transform;
+  }
+
+  .dark .film-card-body {
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.52),
+      0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+
+  .film-card:hover .film-card-body,
+  .film-card.is-active .film-card-body {
+    box-shadow:
+      0 12px 24px rgba(24, 24, 27, 0.22),
+      0 3px 8px rgba(24, 24, 27, 0.12);
+  }
+
+  .dark .film-card:hover .film-card-body,
+  .dark .film-card.is-active .film-card-body {
+    box-shadow:
+      0 14px 28px rgba(0, 0, 0, 0.72),
+      0 3px 8px rgba(0, 0, 0, 0.45);
+  }
+
+  /* 仿 macOS Dock 磨砂托板 */
+  .film-dock-tray {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 2px;
+    height: 36px;
+    border-radius: 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    box-shadow:
+      0 6px 18px rgba(24, 24, 27, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .dark .film-dock-tray {
+    box-shadow:
+      0 8px 22px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  /* 仿 macOS Dock 小圆点 */
+  .film-dock-dot {
+    position: absolute;
+    left: 0;
+    bottom: 6px;
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--text);
+    opacity: 0.72;
+    pointer-events: none;
+    z-index: 2;
+    will-change: transform;
+  }
+
+  @keyframes lbPopIn {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes lbSlideFromRight {
+    from {
+      opacity: 0.35;
+      transform: translateX(26px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
+  }
+
+  @keyframes lbSlideFromLeft {
+    from {
+      opacity: 0.35;
+      transform: translateX(-26px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
+  }
+
+  .lb-panel.is-entering {
+    animation: lbPopIn 300ms cubic-bezier(0.34, 1.35, 0.64, 1);
+  }
+
+  .lb-img.slide-next {
+    animation: lbSlideFromRight 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .lb-img.slide-prev {
+    animation: lbSlideFromLeft 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lb-panel,
+    .lb-img {
+      animation: none !important;
+    }
+  }
+</style>
 
 <script is:inline define:vars={{ photosJson }}>
   (() => {
@@ -129,26 +292,282 @@ const photosJson = JSON.stringify(photos);
     const root = document.querySelector('[data-filmstrip-root]');
     if (!root || !photos.length) return;
 
+    const track = root.querySelector('[data-strip-track]');
+    const rail = root.querySelector('[data-strip-rail]');
+    const dot = root.querySelector('[data-film-dot]');
+    const stripPrev = root.querySelector('[data-strip-prev]');
+    const stripNext = root.querySelector('[data-strip-next]');
+    const stripFrameEl = root.querySelector('[data-strip-frame]');
+    const stripDateEl = root.querySelector('[data-strip-date]');
+    const stripCaptionEl = root.querySelector('[data-strip-caption]');
+
     const items = Array.from(root.querySelectorAll('[data-film-item]'));
+    const bodies = items.map((item) => item.querySelector('[data-film-body]'));
+
     const lightbox = root.querySelector('[data-film-lightbox]');
+    const lbPanel = root.querySelector('[data-lb-panel]');
+    const stage = root.querySelector('[data-lb-stage]');
     const imgEl = root.querySelector('[data-lb-img]');
     const frameEl = root.querySelector('[data-lb-frame]');
     const dateEl = root.querySelector('[data-lb-date]');
     const locWrap = root.querySelector('[data-lb-loc-wrap]');
     const locEl = root.querySelector('[data-lb-loc]');
+    const captionWrap = root.querySelector('[data-lb-caption-wrap]');
     const captionEl = root.querySelector('[data-lb-caption]');
     const closeBtn = root.querySelector('[data-lb-close]');
     const prevBtn = root.querySelector('[data-lb-prev]');
     const nextBtn = root.querySelector('[data-lb-next]');
 
-    let currentIdx = 0;
+    if (!items.length || !rail) return;
 
-    function showPhoto(idx) {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let currentIdx = 0;
+    let pointerInside = false;
+    let pointerClientX = null;
+    let lastCursorRailX = null;
+    let presence = 0;
+    let scrollSpeed = 0;
+    let virtualScrollLeft = 0;
+    let lastTs = 0;
+    let rafId = null;
+
+    const MAX_EXTRA_SCALE = 0.92; // 主图最高放大到 1.92x（与周围小图拉开明显层次，复刻 Mac Dock）
+    const DOCK_RADIUS = 250;      // 覆盖当前及左右各 2 张，主图清晰压出山峰
+    const EDGE_ZONE = 0.24;       // 左右各 24% 边缘区触发连续自动翻页
+    const MAX_EDGE_PX_SEC = 480;
+
+    const bounces = items.map(() => ({ y: 0, v: 0 }));
+
+    function getAnchorFloat(x) {
+      if (x === null) return currentIdx;
+      const centers = items.map((el) => el.offsetLeft + el.offsetWidth / 2);
+      if (x <= centers[0]) return 0;
+      const last = centers.length - 1;
+      if (x >= centers[last]) return last;
+      for (let i = 0; i < last; i++) {
+        if (x >= centers[i] && x <= centers[i + 1]) {
+          return i + (x - centers[i]) / Math.max(1, centers[i + 1] - centers[i]);
+        }
+      }
+      return currentIdx;
+    }
+
+    function syncMetaBar(idx) {
       currentIdx = (idx + photos.length) % photos.length;
+      items.forEach((card, i) => {
+        card.classList.toggle('is-active', i === currentIdx);
+      });
+      const p = photos[currentIdx];
+      if (stripFrameEl) {
+        stripFrameEl.textContent = `FRAME ${String(currentIdx + 1).padStart(2, '0')} / ${String(photos.length).padStart(2, '0')}`;
+      }
+      if (stripDateEl) stripDateEl.textContent = p?.date || '';
+      if (stripCaptionEl) stripCaptionEl.textContent = p?.caption || '';
+    }
+
+    function renderFrame(ts) {
+      if (reducedMotion) {
+        rafId = null;
+        return;
+      }
+
+      const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
+      lastTs = ts;
+
+      let moving = false;
+      const isLightboxOpen = lightbox && !lightbox.classList.contains('hidden');
+      const activeHover = pointerInside && !isLightboxOpen;
+
+      // 1) 仅移入/移出平滑过渡 presence；在内部移动时波浪 1:1 零延迟锁死光标
+      const targetPresence = activeHover ? 1 : 0;
+      const pAlpha = 1 - Math.exp(-16 * dt);
+      presence += (targetPresence - presence) * pAlpha;
+      if (Math.abs(targetPresence - presence) > 0.002) {
+        moving = true;
+      } else {
+        presence = targetPresence;
+      }
+
+      // 2) 边缘自动平滑连续翻页（基于不受 transform 影响的 rail.offsetWidth，避免滑到头尾时闪烁）
+      let targetScrollSpeed = 0;
+      const maxScroll = track ? Math.max(0, rail.offsetWidth - track.clientWidth) : 0;
+      if (activeHover && pointerClientX !== null && maxScroll > 2 && track) {
+        const trackRect = track.getBoundingClientRect();
+        const rel = Math.max(0, Math.min(1, (pointerClientX - trackRect.left) / trackRect.width));
+        if (rel > 1 - EDGE_ZONE && track.scrollLeft < maxScroll - 0.5) {
+          const ratio = (rel - (1 - EDGE_ZONE)) / EDGE_ZONE;
+          targetScrollSpeed = ratio * ratio * MAX_EDGE_PX_SEC;
+        } else if (rel < EDGE_ZONE && track.scrollLeft > 0.5) {
+          const ratio = (EDGE_ZONE - rel) / EDGE_ZONE;
+          targetScrollSpeed = -(ratio * ratio * MAX_EDGE_PX_SEC);
+        }
+      }
+
+      const sAlpha = 1 - Math.exp(-10 * dt);
+      scrollSpeed += (targetScrollSpeed - scrollSpeed) * sAlpha;
+      if (Math.abs(scrollSpeed) > 4 && track && !isLightboxOpen && maxScroll > 2) {
+        if (Math.abs(track.scrollLeft - virtualScrollLeft) > 3) {
+          virtualScrollLeft = track.scrollLeft;
+        }
+        const nextScroll = Math.max(0, Math.min(maxScroll, virtualScrollLeft + scrollSpeed * dt));
+        if (Math.abs(nextScroll - virtualScrollLeft) > 0.01) {
+          virtualScrollLeft = nextScroll;
+          track.scrollLeft = virtualScrollLeft;
+          moving = true;
+        } else {
+          scrollSpeed = 0;
+        }
+      } else {
+        scrollSpeed = 0;
+      }
+
+      if (activeHover && pointerClientX !== null) {
+        const railRect = rail.getBoundingClientRect();
+        lastCursorRailX = pointerClientX - railRect.left;
+      }
+
+      // 3) 实时计算精确的对称钟形 Dock 放大倍数
+      const scales = new Array(items.length);
+      const dw = new Array(items.length);
+      let closestIdx = currentIdx;
+      let closestDist = Infinity;
+
+      items.forEach((card, i) => {
+        const center = card.offsetLeft + card.offsetWidth / 2;
+        let wave = 0;
+        if (lastCursorRailX !== null && presence > 0.001) {
+          const absDx = Math.abs(center - lastCursorRailX);
+          if (activeHover && absDx < closestDist) {
+            closestDist = absDx;
+            closestIdx = i;
+          }
+          if (absDx < DOCK_RADIUS) {
+            const hann = 0.5 * (1 + Math.cos((Math.PI * absDx) / DOCK_RADIUS));
+            wave = Math.pow(hann, 1.35);
+          }
+        }
+        const extra = presence * MAX_EXTRA_SCALE * wave;
+        scales[i] = 1 + extra;
+        dw[i] = card.offsetWidth * extra;
+
+        const b = bounces[i];
+        if (Math.abs(b.y) > 0.05 || Math.abs(b.v) > 0.05) {
+          b.v = (b.v - b.y * 0.25) * 0.72;
+          b.y += b.v;
+          moving = true;
+        } else {
+          b.y = 0;
+          b.v = 0;
+        }
+      });
+
+      if (activeHover && closestDist < 72 && closestIdx !== currentIdx) {
+        syncMetaBar(closestIdx);
+      }
+
+      // 4) 间距守恒横向让位（离开时 anchor 保持冻结，平滑原地回落）
+      const cum = new Array(items.length);
+      cum[0] = dw[0] / 2;
+      for (let i = 1; i < items.length; i++) {
+        cum[i] = cum[i - 1] + (dw[i - 1] + dw[i]) / 2;
+      }
+
+      const anchorFloat = getAnchorFloat(lastCursorRailX);
+      const a0 = Math.floor(anchorFloat);
+      const a1 = Math.min(items.length - 1, a0 + 1);
+      const anchorCum = cum[a0] + (cum[a1] - cum[a0]) * (anchorFloat - a0);
+
+      let activeShiftX = 0;
+      items.forEach((card, i) => {
+        const shiftX = cum[i] - anchorCum;
+        if (i === currentIdx) activeShiftX = shiftX;
+        const bounceY = Math.max(0, bounces[i].y);
+        const body = bodies[i];
+        if (body) {
+          body.style.transform = `translate3d(${shiftX.toFixed(2)}px, ${(-bounceY).toFixed(2)}px, 0) scale(${scales[i].toFixed(4)})`;
+        }
+        card.style.zIndex = String(1 + Math.round((scales[i] - 1) * 40));
+      });
+
+      if (dot && items[currentIdx]) {
+        const el = items[currentIdx];
+        const dotX = el.offsetLeft + el.offsetWidth / 2 - 2 + activeShiftX;
+        dot.style.transform = `translate3d(${dotX.toFixed(2)}px, 0, 0)`;
+      }
+
+      if (moving) {
+        rafId = requestAnimationFrame(renderFrame);
+      } else {
+        rafId = null;
+        lastTs = 0;
+      }
+    }
+
+    function schedule() {
+      if (!rafId && !reducedMotion) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    }
+
+    function centerCardInTrack(el) {
+      if (!track || !el) return;
+      const targetLeft = el.offsetLeft - (track.clientWidth - el.offsetWidth) / 2;
+      const maxScroll = Math.max(0, rail.offsetWidth - track.clientWidth);
+      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      virtualScrollLeft = clamped;
+      track.scrollTo({ left: clamped, behavior: 'smooth' });
+    }
+
+    track?.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      if (!pointerInside && track) {
+        virtualScrollLeft = track.scrollLeft;
+      }
+      pointerInside = true;
+      pointerClientX = e.clientX;
+      schedule();
+    });
+
+    track?.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      pointerInside = false;
+      pointerClientX = null;
+      schedule();
+    });
+
+    stripPrev?.addEventListener('click', () => {
+      pointerInside = false;
+      pointerClientX = null;
+      syncMetaBar(currentIdx - 1);
+      centerCardInTrack(items[currentIdx]);
+      bounces[currentIdx].v = 7;
+      schedule();
+    });
+
+    stripNext?.addEventListener('click', () => {
+      pointerInside = false;
+      pointerClientX = null;
+      syncMetaBar(currentIdx + 1);
+      centerCardInTrack(items[currentIdx]);
+      bounces[currentIdx].v = 7;
+      schedule();
+    });
+
+    function showPhoto(idx, dir = 0) {
+      syncMetaBar(idx);
+      centerCardInTrack(items[currentIdx]);
+      schedule();
+
       const p = photos[currentIdx];
       if (imgEl) {
+        imgEl.classList.remove('slide-next', 'slide-prev');
         imgEl.src = p.src;
-        imgEl.alt = p.caption || '';
+        imgEl.alt = p.caption || `身边的附近 · ${p.date || ''}`;
+        if (dir !== 0) {
+          void imgEl.offsetWidth;
+          imgEl.classList.add(dir > 0 ? 'slide-next' : 'slide-prev');
+        }
       }
       if (frameEl) {
         frameEl.textContent = `${String(currentIdx + 1).padStart(2, '0')} / ${String(photos.length).padStart(2, '0')}`;
@@ -160,13 +579,27 @@ const photosJson = JSON.stringify(photos);
       } else if (locWrap) {
         locWrap.classList.add('hidden');
       }
-      if (captionEl) captionEl.textContent = p.caption || '';
+      if (p.caption && captionEl && captionWrap) {
+        captionEl.textContent = p.caption;
+        captionWrap.classList.remove('hidden');
+      } else if (captionWrap) {
+        captionWrap.classList.add('hidden');
+      }
     }
 
     function openLightbox(idx) {
-      showPhoto(idx);
+      pointerInside = false;
+      pointerClientX = null;
+      scrollSpeed = 0;
+      bounces[idx].v = 7;
+      showPhoto(idx, 0);
       lightbox?.classList.remove('hidden');
       lightbox?.classList.add('flex');
+      if (lbPanel) {
+        lbPanel.classList.remove('is-entering');
+        void lbPanel.offsetWidth;
+        lbPanel.classList.add('is-entering');
+      }
       document.body.style.overflow = 'hidden';
     }
 
@@ -179,9 +612,28 @@ const photosJson = JSON.stringify(photos);
     items.forEach((btn, idx) => {
       btn.addEventListener('click', () => openLightbox(idx));
     });
+
     closeBtn?.addEventListener('click', closeLightbox);
-    prevBtn?.addEventListener('click', () => showPhoto(currentIdx - 1));
-    nextBtn?.addEventListener('click', () => showPhoto(currentIdx + 1));
+    prevBtn?.addEventListener('click', () => showPhoto(currentIdx - 1, -1));
+    nextBtn?.addEventListener('click', () => showPhoto(currentIdx + 1, 1));
+
+    // 移动端左右滑动切换大图
+    let touchStartX = 0;
+    let touchStartY = 0;
+    stage?.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    stage?.addEventListener('touchend', (e) => {
+      if (e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) showPhoto(currentIdx + 1, 1);
+        else showPhoto(currentIdx - 1, -1);
+      }
+    }, { passive: true });
 
     lightbox?.addEventListener('click', (e) => {
       if (e.target === lightbox) closeLightbox();
@@ -190,8 +642,11 @@ const photosJson = JSON.stringify(photos);
     document.addEventListener('keydown', (e) => {
       if (!lightbox || lightbox.classList.contains('hidden')) return;
       if (e.key === 'Escape') closeLightbox();
-      if (e.key === 'ArrowLeft') showPhoto(currentIdx - 1);
-      if (e.key === 'ArrowRight') showPhoto(currentIdx + 1);
+      if (e.key === 'ArrowLeft') showPhoto(currentIdx - 1, -1);
+      if (e.key === 'ArrowRight') showPhoto(currentIdx + 1, 1);
     });
+
+    requestAnimationFrame(() => schedule());
+    window.addEventListener('resize', () => schedule());
   })();
 </script>

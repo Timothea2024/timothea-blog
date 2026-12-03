@@ -62,10 +62,10 @@ for (const topic of site.topics) {
         </div>
       </div>
 
-      <!-- 右上角个人头像（未配置图片时显示极简网点字母徽章） -->
-      <div class="hidden sm:flex flex-none flex-col items-center">
+      <!-- 右上角个人头像（手机端小尺寸展示，桌面端大尺寸展示） -->
+      <div class="flex flex-none flex-col items-center">
         {site.avatar ? (
-          <div class="group relative h-24 w-24 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-sm">
+          <div class="group relative h-14 w-14 sm:h-24 sm:w-24 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-sm">
             <img
               src={site.avatar}
               alt={site.name}
@@ -76,8 +76,8 @@ for (const topic of site.topics) {
             />
           </div>
         ) : (
-          <div class="halftone-bg relative flex h-24 w-24 items-center justify-center rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-faint)] shadow-xs">
-            <span class="font-serif-editorial text-2xl font-semibold text-[var(--text)] bg-[var(--bg-card)]/90 px-2.5 py-0.5 rounded-lg">
+          <div class="halftone-bg relative flex h-14 w-14 sm:h-24 sm:w-24 items-center justify-center rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-faint)] shadow-xs">
+            <span class="font-serif-editorial text-xl sm:text-2xl font-semibold text-[var(--text)] bg-[var(--bg-card)]/90 px-2 py-0.5 sm:px-2.5 rounded-lg">
               T
             </span>
           </div>

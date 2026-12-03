@@ -23,6 +23,7 @@ const essays = defineCollection({
     summary: z.string(),
     featured: z.boolean().default(false),
     draft: z.boolean().default(false),
+    source: z.string().optional(),
   }),
 });
 

@@ -52,8 +52,31 @@ function cleanBody(body, volSlug) {
   text = text.replace(/^\s*#\s+[^\n]+\n+/, '');
   text = text.replace(/^\s*---\s*\n+/, '');
 
-  // 3. 清理微信复制残留的 1x1 透明 SVG 占位图
-  text = text.replace(/^\s*!\[[^\]]*\]\(data:image\/svg\+xml,[^)]+\)\s*$/gm, '');
+  // 3. 清理微信复制残留的 1x1 透明 SVG 占位图（兼容 URL 内含转义括号如 translate\(...\)）
+  text = text.replace(/^\s*!\[[^\]]*\]\(data:image\/svg\+xml,[^\n]+\)\s*$/gm, '');
+
+  // 3.5 清理非代码块内的 4 空格误缩进段落（避免 Markdown 误渲染为代码块）
+  {
+    const lines = text.split('\n');
+    let inFence = false;
+    text = lines
+      .map((line) => {
+        if (/^\s*```/.test(line)) {
+          inFence = !inFence;
+          return line;
+        }
+        if (inFence) return line;
+        if (/^ {4,}\S/.test(line) && !/^ {4,}(?:[-*+]\s|\d+[.)]\s)/.test(line)) {
+          return line.replace(/^ +/, '');
+        }
+        return line;
+      })
+      .join('\n');
+  }
+
+  // 3.6 统一清理早期周刊中的 🕸️ 个人批注标记
+  text = text.replace(/^\s*🕸️\s*$/gm, '\n**我的感想**');
+  text = text.replace(/^\s*🕸️\s*/gm, '**我的感想：**');
 
   // 4. 规范早期未加 ## 的栏目行和结语行
   text = text.replace(
@@ -112,6 +135,10 @@ function extractSummary(body, fallbackTitle) {
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/[*_`🕸️]/g, '')
       .trim();
+    // 跳过复盘/提问类带序号的问题模板行（如 "1.翻翻今年的相册…？"），优先摘取正文回答
+    if (/^\d+[.、,，]/.test(plain) && /[？?]/.test(plain)) {
+      continue;
+    }
     if (plain.length >= 18) {
       return plain.length > 90 ? plain.slice(0, 88) + '…' : plain;
     }
@@ -147,6 +174,7 @@ function syncWeekly() {
 
   fs.mkdirSync(WEEKLY_OUT, { recursive: true });
   const files = fs.readdirSync(WEEKLY_SRC).filter((f) => f.endsWith('.md'));
+  const activeSlugs = new Set();
   let count = 0;
 
   for (const file of files) {
@@ -185,7 +213,15 @@ function syncWeekly() {
 
     const output = `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trim()}\n---\n\n${cleanedBody}`;
     fs.writeFileSync(path.join(WEEKLY_OUT, `${slug}.md`), output, 'utf8');
+    activeSlugs.add(`${slug}.md`);
     count += 1;
+  }
+
+  // 若 Obsidian 中某期周刊被撤回（不再是「已发布」），自动清理对应的静态文件
+  for (const existing of fs.readdirSync(WEEKLY_OUT)) {
+    if (/^vol-\d+\.md$/i.test(existing) && !activeSlugs.has(existing)) {
+      fs.unlinkSync(path.join(WEEKLY_OUT, existing));
+    }
   }
 
   console.log(`[完成] 已同步 ${count} 期《这世界周刊》到 src/content/weekly/`);
@@ -200,10 +236,13 @@ function syncEssays() {
   if (fs.existsSync(ESSAYS_SRC)) noteDirs.push(ESSAYS_SRC);
 
   fs.mkdirSync(ESSAYS_OUT, { recursive: true });
+  const activeObsidianSlugs = new Set();
+  let scannedAnyDir = false;
   let count = 0;
 
   for (const dir of noteDirs) {
     if (!fs.existsSync(dir)) continue;
+    scannedAnyDir = true;
     const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md'));
 
     for (const file of files) {
@@ -236,11 +275,27 @@ function syncEssays() {
         category,
         summary,
         featured: Boolean(data['精选'] || data['featured']),
+        source: 'obsidian',
       };
 
       const output = `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trim()}\n---\n\n${cleanedBody}`;
       fs.writeFileSync(path.join(ESSAYS_OUT, `${slug}.md`), output, 'utf8');
+      activeObsidianSlugs.add(`${slug}.md`);
       count += 1;
+    }
+  }
+
+  // 若之前从 Obsidian 同步的随笔取消了 `公开: true` 或被删除，自动清理（不影响手动撰写或 flomo- 文件）
+  if (scannedAnyDir) {
+    for (const existing of fs.readdirSync(ESSAYS_OUT)) {
+      if (!existing.endsWith('.md') || existing.startsWith('flomo-') || activeObsidianSlugs.has(existing)) {
+        continue;
+      }
+      const existingRaw = fs.readFileSync(path.join(ESSAYS_OUT, existing), 'utf8');
+      const { data } = parseFrontmatter(existingRaw);
+      if (data.source === 'obsidian') {
+        fs.unlinkSync(path.join(ESSAYS_OUT, existing));
+      }
     }
   }
 
@@ -629,6 +684,167 @@ function stripJpegPrivacyLossless(buf) {
   return { out: Buffer.concat([...headerParts, ...chunks]), changed: true };
 }
 
+function formatLocalDotDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}.${m}.${d}`;
+}
+
+function parseExifDateMs(buf) {
+  // 从原始 JPEG 的 EXIF APP1 中尝试提取拍摄日期（格式 YYYY:MM:DD HH:MM:SS），剥离隐私信息前调用
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 4 <= buf.length && buf[i] === 0xff) {
+    const marker = buf[i + 1];
+    if (marker === 0xda || marker === 0xd9) break;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      i += 2;
+      continue;
+    }
+    const len = buf.readUInt16BE(i + 2);
+    const segEnd = i + 2 + len;
+    if (marker === 0xe1 && segEnd <= buf.length) {
+      const payload = buf.subarray(i + 4, segEnd);
+      if (payload.subarray(0, 6).toString('ascii') === 'Exif\0\0') {
+        const ascii = payload.toString('latin1');
+        const m = ascii.match(/(20\d{2}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+        if (m) {
+          const dt = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`);
+          if (!Number.isNaN(dt.getTime())) {
+            return {
+              date: `${m[1]}.${m[2]}.${m[3]}`,
+              timestamp: dt.getTime(),
+            };
+          }
+        }
+      }
+    }
+    i = segEnd;
+  }
+  return null;
+}
+
+async function syncNearbyPhotosMetaAndThumbs() {
+  const nearbyDir = path.join(PROJECT_ROOT, 'public/images/nearby');
+  if (!fs.existsSync(nearbyDir)) return;
+
+  const thumbsDir = path.join(nearbyDir, 'thumbs');
+  const metaPath = path.join(PROJECT_ROOT, 'src/data/photos-meta.json');
+  let existingMeta = {};
+  if (fs.existsSync(metaPath)) {
+    try {
+      existingMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    } catch {
+      existingMeta = {};
+    }
+  }
+
+  let sharpFn = null;
+  try {
+    const mod = await import('sharp');
+    sharpFn = mod.default || mod;
+  } catch {
+    sharpFn = null;
+  }
+
+  const realImageRe = /\.(jpe?g|png|webp|avif|gif)$/i;
+  const files = fs
+    .readdirSync(nearbyDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && realImageRe.test(entry.name) && !entry.name.startsWith('.'))
+    .map((entry) => entry.name)
+    .sort();
+
+  const nextMeta = {};
+  const activeThumbs = new Set();
+  let thumbsGenerated = 0;
+
+  if (sharpFn && files.length > 0) {
+    fs.mkdirSync(thumbsDir, { recursive: true });
+  }
+
+  for (const file of files) {
+    const fullPath = path.join(nearbyDir, file);
+    const stat = fs.statSync(fullPath);
+    const prev = existingMeta[file];
+
+    let date = prev?.date;
+    let timestamp = typeof prev?.timestamp === 'number' ? prev.timestamp : undefined;
+
+    if (!date || !timestamp) {
+      const baseName = file.replace(/\.[^.]+$/, '');
+      const dashDate = baseName.match(/(\d{4})[-._](\d{2})[-._](\d{2})/);
+      const compactDate = baseName.match(/(20\d{2})(\d{2})(\d{2})/);
+      if (dashDate) {
+        date = `${dashDate[1]}.${dashDate[2]}.${dashDate[3]}`;
+        timestamp = new Date(`${dashDate[1]}-${dashDate[2]}-${dashDate[3]}T12:00:00`).getTime();
+      } else if (compactDate) {
+        date = `${compactDate[1]}.${compactDate[2]}.${compactDate[3]}`;
+        timestamp = new Date(`${compactDate[1]}-${compactDate[2]}-${compactDate[3]}T12:00:00`).getTime();
+      } else {
+        const raw = fs.readFileSync(fullPath);
+        const exifInfo = parseExifDateMs(raw);
+        if (exifInfo) {
+          date = exifInfo.date;
+          timestamp = exifInfo.timestamp;
+        } else {
+          // 优先使用文件修改时间（iCloud / 相册导出时 mtime 通常保留真实拍摄时间）
+          const chosenMs = stat.mtimeMs > 0 ? stat.mtimeMs : stat.birthtimeMs;
+          date = formatLocalDotDate(new Date(chosenMs));
+          timestamp = Math.round(chosenMs);
+        }
+      }
+    }
+
+    const baseName = file.replace(/\.[^.]+$/, '');
+    const thumbName = `${baseName}.webp`;
+    const thumbFull = path.join(thumbsDir, thumbName);
+    let thumbUrl = undefined;
+
+    if (sharpFn) {
+      activeThumbs.add(thumbName);
+      const needThumb =
+        !fs.existsSync(thumbFull) || fs.statSync(thumbFull).mtimeMs < stat.mtimeMs;
+      if (needThumb) {
+        try {
+          const outBuf = await sharpFn(fullPath)
+            .rotate()
+            .resize({ width: 560, height: 420, fit: 'cover', position: 'attention' })
+            .webp({ quality: 78 })
+            .toBuffer();
+          fs.writeFileSync(thumbFull, outBuf);
+          thumbsGenerated += 1;
+        } catch (err) {
+          console.warn(`[提示] ${file} 缩略图生成跳过: ${err.message}`);
+        }
+      }
+      if (fs.existsSync(thumbFull)) {
+        thumbUrl = `/images/nearby/thumbs/${encodeURIComponent(thumbName)}`;
+      }
+    }
+
+    nextMeta[file] = {
+      date,
+      timestamp,
+      ...(thumbUrl ? { thumb: thumbUrl } : {}),
+    };
+  }
+
+  // 清理已删除照片遗留的缩略图
+  if (fs.existsSync(thumbsDir)) {
+    for (const f of fs.readdirSync(thumbsDir)) {
+      if (!f.startsWith('.') && !activeThumbs.has(f)) {
+        fs.unlinkSync(path.join(thumbsDir, f));
+      }
+    }
+  }
+
+  fs.writeFileSync(metaPath, JSON.stringify(nextMeta, null, 2) + '\n', 'utf8');
+  console.log(
+    `[完成] 身边的附近照片元数据已固化（${files.length} 张）${thumbsGenerated > 0 ? `，新生成 ${thumbsGenerated} 张 WebP 缩略图` : ''}`
+  );
+}
+
 async function sanitizePublicImages() {
   const dirs = [
     path.join(PROJECT_ROOT, 'public/images/nearby'),
@@ -650,6 +866,7 @@ async function sanitizePublicImages() {
     if (!fs.existsSync(dir)) return;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name.startsWith('.')) continue;
+      if (entry.isDirectory() && entry.name === 'thumbs') continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         await walk(full);
@@ -662,13 +879,15 @@ async function sanitizePublicImages() {
       const raw = fs.readFileSync(full);
 
       // 1) 使用项目内置的 sharp (libvips 纯 CPU 解码) 对大于 450KB 的大图自动缩放到最长边 1400px，同时彻底剥离 GPS/EXIF 隐私信息
-      if (sharpFn && raw.length > 450_000 && (ext === '.jpg' || ext === '.jpeg')) {
+      if (sharpFn && raw.length > 450_000 && (ext === '.jpg' || ext === '.jpeg' || ext === '.png')) {
         try {
-          const outBuf = await sharpFn(raw)
+          const pipeline = sharpFn(raw)
             .rotate()
-            .resize({ width: 1400, height: 1400, fit: 'inside', withoutEnlargement: true })
-            .jpeg({ quality: 80, mozjpeg: true })
-            .toBuffer();
+            .resize({ width: 1400, height: 1400, fit: 'inside', withoutEnlargement: true });
+          const outBuf =
+            ext === '.png'
+              ? await pipeline.png({ compressionLevel: 9, palette: true, quality: 85 }).toBuffer()
+              : await pipeline.jpeg({ quality: 80, mozjpeg: true }).toBuffer();
 
           // 安全校验：确认输出有效且确实更小，才覆盖原图
           if (outBuf.length > 12_000 && outBuf.length < raw.length) {
@@ -709,4 +928,5 @@ syncWeekly();
 syncEssays();
 syncFlomoEssays();
 syncBookshelf();
+await syncNearbyPhotosMetaAndThumbs();
 await sanitizePublicImages();

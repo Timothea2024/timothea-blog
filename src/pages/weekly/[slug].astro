@@ -26,7 +26,12 @@ const readMins = Math.max(1, Math.round(chars / 400));
 const canonicalUrl = new URL(`/weekly/${entry.id}`, Astro.site ?? 'https://zheshijie.men').toString();
 ---
 
-<BaseLayout title={`${entry.data.vol}：${entry.data.title}`} description={entry.data.summary}>
+<BaseLayout
+  title={`${entry.data.vol}：${entry.data.title}`}
+  description={entry.data.summary}
+  ogType="article"
+  publishedTime={entry.data.date.toISOString()}
+>
   <article>
     <header class="mb-10 border-b border-[var(--border)] pb-6">
       <div class="flex items-center justify-between gap-2 text-xs text-[var(--text-faint)]">

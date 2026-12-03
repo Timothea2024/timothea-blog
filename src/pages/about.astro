@@ -29,7 +29,9 @@ const site = getSiteConfig();
       站点用 Astro 和 Tailwind CSS 构建，纯静态部署，没有广告也没有算法推荐。所有文章在本地用 Obsidian 写成 Markdown，同步生成后自动上线。
     </p>
     <p>
-      如果你也喜欢慢慢读字，可以通过 <a href="/feed.xml">全站 RSS</a> 或 <a href="/weekly/feed.xml">周刊 RSS</a> 订阅，也可以在微信公众号搜索「{site.contact.wechatName}」。
+      如果你也喜欢慢慢读字，可以通过 <a href="/feed.xml">全站 RSS</a> 或 <a href="/weekly/feed.xml">周刊 RSS</a> 订阅，也可以在微信公众号搜索「{site.contact.wechatName}」{site.contact.githubUrl ? (
+        <>，或到 <a href={site.contact.githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a> 看看</>
+      ) : null}。
     </p>
   </article>
 </BaseLayout>

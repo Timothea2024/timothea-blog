@@ -1,14 +1,15 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getMusicConfig } from '../lib/site';
+import { getMusicConfig, getSiteConfig } from '../lib/site';
 
+const site = getSiteConfig();
 const music = getMusicConfig();
 const recordsJson = JSON.stringify(music.records);
 const firstRecord = music.records[0];
 const firstTrack = firstRecord?.tracks?.[0];
 ---
 
-<BaseLayout title="黑胶唱机" description="慢下来听一张唱片。">
+<BaseLayout title="黑胶唱机" description="慢下来听一张唱片。" noindex={!site.modules.music}>
   <div data-full-turntable>
     <header class="mb-8 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border)] pb-5">
       <div>

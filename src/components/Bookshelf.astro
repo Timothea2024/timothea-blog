@@ -6,110 +6,364 @@ interface Props {
 }
 
 const { books } = Astro.props;
+
+function parseProgress(status?: string): number {
+  if (!status) return 0;
+  if (status.includes('读完')) return 100;
+  const m = status.match(/(\d+)\s*%/);
+  return m ? Math.min(100, Math.max(0, Number(m[1]))) : 0;
+}
+
+const firstProgress = parseProgress(books[0]?.status);
 ---
 
-<div class="bookshelf-widget">
-  <div class="flex gap-3.5 overflow-x-auto pb-3 pt-1 no-scrollbar snap-x">
-    {books.map((book, idx) => {
-      const code = `NO.${String(idx + 1).padStart(3, '0')}`;
-      return (
-        <button
-          type="button"
-          data-book-index={idx}
-          data-book-title={book.title}
-          data-book-author={book.author}
-          data-book-year={book.year}
-          data-book-status={book.status || ''}
-          data-book-time={book.readingTime || ''}
-          data-book-note={book.note}
-          data-book-url={book.url || ''}
-          class:list={[
-            'book-spine group flex-none w-[124px] snap-start rounded-xl border p-2.5 text-left transition-all duration-200 cursor-pointer flex flex-col justify-between',
-            idx === 0
-              ? 'border-[var(--text)] bg-[var(--bg-card)] shadow-sm'
-              : 'border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] hover:-translate-y-0.5',
-          ]}
-        >
-          <div class="flex items-center justify-between font-mono-num text-[10px] text-[var(--text-faint)] mb-2">
-            <span>{code}</span>
-            <span>{book.category}</span>
-          </div>
-
-          {book.cover ? (
-            <div class="relative aspect-[3/4] w-full overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]">
-              <img
-                src={book.cover}
-                alt={book.title}
-                loading="lazy"
-                referrerpolicy="no-referrer"
-                class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-              />
-            </div>
-          ) : (
-            <div class="flex aspect-[3/4] w-full items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-2 text-center text-xs font-medium text-[var(--text)]">
-              {book.title}
-            </div>
-          )}
-
-          <div class="mt-2.5">
-            <div class="truncate text-xs font-medium text-[var(--text)]">{book.title}</div>
-            <div class="mt-0.5 truncate text-[10px] text-[var(--text-faint)]">
-              {book.status || book.year}
-              {book.readingTime ? ` · ${book.readingTime}` : ''}
-            </div>
-          </div>
-        </button>
-      );
-    })}
+<div class="bookshelf-widget" data-bookshelf-root>
+  <!-- 顶部轻提示与桌面翻页按钮 -->
+  <div class="mb-1 flex items-center justify-between gap-3">
+    <p class="text-xs text-[var(--text-faint)]">
+      划过书架放大浏览 · 同步自微信读书
+    </p>
+    <div class="flex flex-none items-center gap-1.5 text-xs text-[var(--text-faint)]">
+      <span class="font-mono-num mr-1">共 {books.length} 本</span>
+      <button
+        type="button"
+        data-shelf-prev
+        aria-label="上一本书"
+        class="hidden sm:inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+      >
+        ←
+      </button>
+      <button
+        type="button"
+        data-shelf-next
+        aria-label="下一本书"
+        class="hidden sm:inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+      >
+        →
+      </button>
+    </div>
   </div>
 
+  <!-- 原生 macOS Dock 质感书架（1:1 实时跟手近 1.9x 醒目放大，顶部与两侧留足空间防溢出抖动） -->
+  <div
+    data-shelf-track
+    class="relative overflow-x-auto no-scrollbar pt-24 pb-3"
+  >
+    <div data-shelf-rail class="relative mx-auto flex w-max min-w-full items-end justify-center gap-2.5 px-14 pb-3.5">
+      {books.map((book, idx) => {
+        const progress = parseProgress(book.status);
+        const isFinished = progress === 100;
+        return (
+          <button
+            type="button"
+            data-book-index={idx}
+            data-book-title={book.title}
+            data-book-author={book.author}
+            data-book-year={book.year}
+            data-book-category={book.category}
+            data-book-status={book.status || ''}
+            data-book-progress={String(progress)}
+            data-book-time={book.readingTime || ''}
+            data-book-note={book.note}
+            data-book-url={book.url || ''}
+            aria-label={`${book.title} · ${book.author}`}
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+            class:list={[
+              'weread-book group relative flex-none w-[56px] sm:w-[58px] cursor-pointer focus:outline-none',
+              idx === 0 ? 'is-active' : '',
+            ]}
+          >
+            <div data-book-3d class="weread-book-3d relative aspect-[3/4] w-full">
+              <!-- 右侧立体纸页厚度 -->
+              <div class="weread-book-pages" aria-hidden="true"></div>
+
+              <!-- 封面主体 -->
+              <div class="weread-book-cover relative h-full w-full overflow-hidden rounded-r-[6px] rounded-l-[2px] border border-black/10 bg-[var(--bg-subtle)] dark:border-white/12">
+                {book.cover ? (
+                  <img
+                    src={book.cover}
+                    alt={book.title}
+                    loading="eager"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                    class="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div class="flex h-full w-full items-center justify-center p-1.5 text-center text-[10px] font-medium text-[var(--text)]">
+                    {book.title}
+                  </div>
+                )}
+
+                <!-- 书脊压痕与柔光 -->
+                <div class="weread-spine-crease" aria-hidden="true"></div>
+                <div class="weread-cover-sheen" aria-hidden="true"></div>
+
+                <!-- 极简右上角进度点/标 -->
+                {isFinished ? (
+                  <span class="absolute top-1 right-1 rounded bg-black/55 px-1 py-0.5 text-[8px] leading-none font-medium text-white/95">
+                    已读
+                  </span>
+                ) : progress > 0 ? (
+                  <span class="absolute top-1 right-1 rounded bg-black/55 px-1 py-0.5 font-mono-num text-[8px] leading-none text-white/95">
+                    {progress}%
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </button>
+        );
+      })}
+
+      <!-- macOS Dock 磨砂底座托板 -->
+      <div class="weread-dock-tray" aria-hidden="true"></div>
+      <!-- 当前选中书下方的小圆点（仿 macOS Dock 运行指示点） -->
+      <div data-shelf-dot class="weread-dock-dot" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <!-- 选中书籍详评卡片 -->
   {books[0] && (
     <div
       id="bookshelf-preview"
-      class="mt-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-xs flex flex-col gap-1.5"
+      class="mt-1 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3.5 text-xs shadow-xs"
     >
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <span id="bp-title" class="font-medium text-[var(--text)]">{books[0].title}</span>
-          <span id="bp-meta" class="ml-2 text-[var(--text-faint)]">
-            {books[0].author}
-            {books[0].status ? ` · ${books[0].status}` : ''}
-            {books[0].readingTime ? ` · 读了 ${books[0].readingTime}` : ''}
+      <div id="bp-content" class="flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+            <span id="bp-title" class="text-sm font-medium text-[var(--text)]">{books[0].title}</span>
+            <span id="bp-meta" class="text-[var(--text-faint)]">
+              {books[0].author}
+              {books[0].status ? ` · ${books[0].status}` : ''}
+              {books[0].readingTime ? ` · 读了 ${books[0].readingTime}` : ''}
+            </span>
+          </div>
+          <a
+            id="bp-url"
+            href={books[0].url || '#bookshelf'}
+            target="_blank"
+            rel="noopener noreferrer"
+            class:list={[
+              'flex-none rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-0.5 text-[11px] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]',
+              books[0].url ? '' : 'hidden',
+            ]}
+          >
+            微信读书 ↗
+          </a>
+        </div>
+
+        <p id="bp-note" class="text-[13px] text-[var(--text-muted)] leading-relaxed">{books[0].note}</p>
+
+        <!-- 阅读进度细条 -->
+        <div class="flex items-center gap-2.5 pt-0.5">
+          <div class="h-1 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+            <div
+              id="bp-bar"
+              class="h-full rounded-full bg-[var(--text)]/70 transition-all duration-300 ease-out"
+              style={`width: ${firstProgress}%`}
+            ></div>
+          </div>
+          <span id="bp-status" class="flex-none font-mono-num text-[10px] text-[var(--text-faint)]">
+            {books[0].status || books[0].year}
           </span>
         </div>
-        <a
-          id="bp-url"
-          href={books[0].url || '#bookshelf'}
-          target="_blank"
-          rel="noopener noreferrer"
-          class:list={[
-            'text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors',
-            books[0].url ? '' : 'hidden',
-          ]}
-        >
-          微信读书 ↗
-        </a>
       </div>
-      <p id="bp-note" class="text-[var(--text-muted)] leading-relaxed">{books[0].note}</p>
     </div>
   )}
 </div>
 
+<style>
+  .weread-book-3d {
+    transform-origin: center bottom;
+    will-change: transform;
+  }
+
+  .weread-book-cover {
+    box-shadow:
+      0 3px 8px rgba(24, 24, 27, 0.14),
+      0 1px 2px rgba(24, 24, 27, 0.08);
+    transition: box-shadow 180ms ease;
+  }
+
+  .dark .weread-book-cover {
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.52),
+      0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+
+  .weread-book.is-active .weread-book-cover,
+  .weread-book:hover .weread-book-cover {
+    box-shadow:
+      0 10px 20px rgba(24, 24, 27, 0.2),
+      0 2px 6px rgba(24, 24, 27, 0.12);
+  }
+
+  .dark .weread-book.is-active .weread-book-cover,
+  .dark .weread-book:hover .weread-book-cover {
+    box-shadow:
+      0 12px 24px rgba(0, 0, 0, 0.72),
+      0 3px 8px rgba(0, 0, 0, 0.45);
+  }
+
+  /* 右侧纸页厚度 */
+  .weread-book-pages {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    right: -3px;
+    width: 4px;
+    border-radius: 0 2px 2px 0;
+    background: repeating-linear-gradient(
+      to right,
+      #f3efe6 0px,
+      #f3efe6 1px,
+      #d8d1c3 1px,
+      #d8d1c3 2px
+    );
+    opacity: 0.9;
+  }
+
+  .dark .weread-book-pages {
+    background: repeating-linear-gradient(
+      to right,
+      #d6d1c7 0px,
+      #d6d1c7 1px,
+      #8e887d 1px,
+      #8e887d 2px
+    );
+  }
+
+  /* 左侧书脊压痕 */
+  .weread-spine-crease {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.2) 0%,
+      rgba(255, 255, 255, 0.26) 4%,
+      rgba(0, 0, 0, 0.08) 7.5%,
+      transparent 15%
+    );
+  }
+
+  .weread-cover-sheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.2) 0%,
+      rgba(255, 255, 255, 0.04) 36%,
+      transparent 55%
+    );
+  }
+
+  /* 仿 macOS Dock 磨砂玻璃托板 */
+  .weread-dock-tray {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 2px;
+    height: 36px;
+    border-radius: 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    box-shadow:
+      0 6px 18px rgba(24, 24, 27, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .dark .weread-dock-tray {
+    box-shadow:
+      0 8px 22px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  /* 仿 macOS Dock 底部小圆点 */
+  .weread-dock-dot {
+    position: absolute;
+    left: 0;
+    bottom: 6px;
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--text);
+    opacity: 0.72;
+    pointer-events: none;
+    z-index: 2;
+    will-change: transform;
+  }
+</style>
+
 <script is:inline>
   (() => {
-    const spines = document.querySelectorAll('.book-spine');
+    const root = document.querySelector('[data-bookshelf-root]');
+    if (!root) return;
+
+    const track = root.querySelector('[data-shelf-track]');
+    const rail = root.querySelector('[data-shelf-rail]');
+    const dot = root.querySelector('[data-shelf-dot]');
+    const prevBtn = root.querySelector('[data-shelf-prev]');
+    const nextBtn = root.querySelector('[data-shelf-next]');
+    const books = Array.from(root.querySelectorAll('.weread-book'));
+    const bodies = books.map((b) => b.querySelector('[data-book-3d]'));
+
     const titleEl = document.getElementById('bp-title');
     const metaEl = document.getElementById('bp-meta');
     const noteEl = document.getElementById('bp-note');
     const urlEl = document.getElementById('bp-url');
+    const barEl = document.getElementById('bp-bar');
+    const statusEl = document.getElementById('bp-status');
 
-    const activate = (el) => {
-      spines.forEach((s) => {
-        s.classList.remove('border-[var(--text)]', 'shadow-sm');
-        s.classList.add('border-[var(--border)]');
+    if (!books.length || !rail) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let activeIdx = 0;
+    let pointerInside = false;
+    let pointerClientX = null;
+    let lastCursorRailX = null; // 离开时冻结在此处平滑回落，不发生横向跳变
+    let presence = 0;           // 0→1 移入展开，1→0 移出收回；内部移动时 1:1 零延迟锁死光标
+    let scrollSpeed = 0;
+    let virtualScrollLeft = 0;
+    let lastTs = 0;
+    let rafId = null;
+
+    const MAX_EXTRA_SCALE = 0.88; // 主图最高放大到 1.88x（复刻 Mac Dock 醒目主峰）
+    const DOCK_RADIUS = 195;      // 覆盖当前书及左右各 2 本，主峰格外突出
+    const EDGE_ZONE = 0.22;
+    const MAX_EDGE_PX_SEC = 340;
+
+    const bounces = books.map(() => ({ y: 0, v: 0 }));
+
+    function getAnchorFloat(x) {
+      if (x === null) return (books.length - 1) / 2;
+      const centers = books.map((b) => b.offsetLeft + b.offsetWidth / 2);
+      if (x <= centers[0]) return 0;
+      const last = centers.length - 1;
+      if (x >= centers[last]) return last;
+      for (let i = 0; i < last; i++) {
+        if (x >= centers[i] && x <= centers[i + 1]) {
+          return i + (x - centers[i]) / Math.max(1, centers[i + 1] - centers[i]);
+        }
+      }
+      return (books.length - 1) / 2;
+    }
+
+    function updateActivePreview(idx) {
+      const clampedIdx = Math.max(0, Math.min(books.length - 1, idx));
+      const el = books[clampedIdx];
+      const changed = clampedIdx !== activeIdx;
+      activeIdx = clampedIdx;
+
+      books.forEach((b, i) => {
+        const isCurrent = i === activeIdx;
+        b.classList.toggle('is-active', isCurrent);
+        b.setAttribute('aria-pressed', String(isCurrent));
       });
-      el.classList.remove('border-[var(--border)]');
-      el.classList.add('border-[var(--text)]', 'shadow-sm');
+
+      if (!changed) return;
 
       if (titleEl) titleEl.textContent = el.dataset.bookTitle || '';
       if (metaEl) {
@@ -119,6 +373,13 @@ const { books } = Astro.props;
         metaEl.textContent = parts.filter(Boolean).join(' · ');
       }
       if (noteEl) noteEl.textContent = el.dataset.bookNote || '';
+      if (barEl) {
+        const pct = Number(el.dataset.bookProgress || '0');
+        barEl.style.width = `${pct}%`;
+      }
+      if (statusEl) {
+        statusEl.textContent = el.dataset.bookStatus || el.dataset.bookYear || '';
+      }
       if (urlEl) {
         if (el.dataset.bookUrl) {
           urlEl.href = el.dataset.bookUrl;
@@ -127,11 +388,229 @@ const { books } = Astro.props;
           urlEl.classList.add('hidden');
         }
       }
-    };
+    }
 
-    spines.forEach((el) => {
-      el.addEventListener('click', () => activate(el));
-      el.addEventListener('mouseenter', () => activate(el));
+    function renderFrame(ts) {
+      if (reducedMotion) {
+        rafId = null;
+        return;
+      }
+
+      const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
+      lastTs = ts;
+
+      let moving = false;
+
+      // 1) 只有进入/离开 Dock 时平滑过渡 presence，进入后波浪 1:1 零延迟紧贴鼠标
+      const targetPresence = pointerInside ? 1 : 0;
+      const pAlpha = 1 - Math.exp(-16 * dt);
+      presence += (targetPresence - presence) * pAlpha;
+      if (Math.abs(targetPresence - presence) > 0.002) {
+        moving = true;
+      } else {
+        presence = targetPresence;
+      }
+
+      // 2) 用不受 CSS transform 影响的 rail.offsetWidth 计算固定 maxScroll，杜绝放大触发滚动条反复跳变闪烁
+      let targetScrollSpeed = 0;
+      const maxScroll = track ? Math.max(0, rail.offsetWidth - track.clientWidth) : 0;
+      if (pointerInside && pointerClientX !== null && maxScroll > 2 && track) {
+        const trackRect = track.getBoundingClientRect();
+        const rel = Math.max(0, Math.min(1, (pointerClientX - trackRect.left) / trackRect.width));
+        if (rel > 1 - EDGE_ZONE && track.scrollLeft < maxScroll - 0.5) {
+          const ratio = (rel - (1 - EDGE_ZONE)) / EDGE_ZONE;
+          targetScrollSpeed = ratio * ratio * MAX_EDGE_PX_SEC;
+        } else if (rel < EDGE_ZONE && track.scrollLeft > 0.5) {
+          const ratio = (EDGE_ZONE - rel) / EDGE_ZONE;
+          targetScrollSpeed = -(ratio * ratio * MAX_EDGE_PX_SEC);
+        }
+      }
+
+      const sAlpha = 1 - Math.exp(-10 * dt);
+      scrollSpeed += (targetScrollSpeed - scrollSpeed) * sAlpha;
+      if (Math.abs(scrollSpeed) > 4 && track && maxScroll > 2) {
+        if (Math.abs(track.scrollLeft - virtualScrollLeft) > 3) {
+          virtualScrollLeft = track.scrollLeft;
+        }
+        const nextScroll = Math.max(0, Math.min(maxScroll, virtualScrollLeft + scrollSpeed * dt));
+        if (Math.abs(nextScroll - virtualScrollLeft) > 0.01) {
+          virtualScrollLeft = nextScroll;
+          track.scrollLeft = virtualScrollLeft;
+          moving = true;
+        } else {
+          scrollSpeed = 0;
+        }
+      } else {
+        scrollSpeed = 0;
+      }
+
+      if (pointerInside && pointerClientX !== null) {
+        const railRect = rail.getBoundingClientRect();
+        lastCursorRailX = pointerClientX - railRect.left;
+      }
+
+      // 3) 计算每本书精确的 Dock 放大倍数（1:1 对称钟形拱，零拖泥带水）
+      const scales = new Array(books.length);
+      const dw = new Array(books.length);
+      let closestIdx = activeIdx;
+      let closestDist = Infinity;
+
+      books.forEach((book, i) => {
+        const center = book.offsetLeft + book.offsetWidth / 2;
+        let wave = 0;
+        if (lastCursorRailX !== null && presence > 0.001) {
+          const absDx = Math.abs(center - lastCursorRailX);
+          if (pointerInside && absDx < closestDist) {
+            closestDist = absDx;
+            closestIdx = i;
+          }
+          if (absDx < DOCK_RADIUS) {
+            const hann = 0.5 * (1 + Math.cos((Math.PI * absDx) / DOCK_RADIUS));
+            wave = Math.pow(hann, 1.35);
+          }
+        }
+        const extra = presence * MAX_EXTRA_SCALE * wave;
+        scales[i] = 1 + extra;
+        dw[i] = book.offsetWidth * extra;
+
+        // 仅点击时触发纵向弹跳
+        const b = bounces[i];
+        if (Math.abs(b.y) > 0.05 || Math.abs(b.v) > 0.05) {
+          b.v = (b.v - b.y * 0.25) * 0.72;
+          b.y += b.v;
+          moving = true;
+        } else {
+          b.y = 0;
+          b.v = 0;
+        }
+      });
+
+      if (pointerInside && closestDist < 48 && closestIdx !== activeIdx) {
+        updateActivePreview(closestIdx);
+      }
+
+      // 4) 间距守恒让位：如果整排能放进容器，对称向两端展开（与桌面 macOS Dock 完全一致）
+      const cum = new Array(books.length);
+      cum[0] = dw[0] / 2;
+      for (let i = 1; i < books.length; i++) {
+        cum[i] = cum[i - 1] + (dw[i - 1] + dw[i]) / 2;
+      }
+
+      let anchorCum;
+      if (maxScroll <= 2) {
+        // 整排完整可见：以整排中点为中心向左右对称散开，最像 macOS Dock
+        anchorCum = cum[books.length - 1] / 2;
+      } else {
+        const anchorFloat = getAnchorFloat(lastCursorRailX);
+        const a0 = Math.floor(anchorFloat);
+        const a1 = Math.min(books.length - 1, a0 + 1);
+        anchorCum = cum[a0] + (cum[a1] - cum[a0]) * (anchorFloat - a0);
+      }
+
+      let activeShiftX = 0;
+      books.forEach((book, i) => {
+        const shiftX = cum[i] - anchorCum;
+        if (i === activeIdx) activeShiftX = shiftX;
+        const bounceY = Math.max(0, bounces[i].y);
+        const body = bodies[i];
+        if (body) {
+          body.style.transform = `translate3d(${shiftX.toFixed(2)}px, ${(-bounceY).toFixed(2)}px, 0) scale(${scales[i].toFixed(4)})`;
+        }
+        book.style.zIndex = String(1 + Math.round((scales[i] - 1) * 40));
+      });
+
+      if (dot && books[activeIdx]) {
+        const el = books[activeIdx];
+        const dotX = el.offsetLeft + el.offsetWidth / 2 - 2 + activeShiftX;
+        dot.style.transform = `translate3d(${dotX.toFixed(2)}px, 0, 0)`;
+      }
+
+      if (moving) {
+        rafId = requestAnimationFrame(renderFrame);
+      } else {
+        rafId = null;
+        lastTs = 0;
+      }
+    }
+
+    function schedule() {
+      if (!rafId && !reducedMotion) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    }
+
+    function centerBookInTrack(el) {
+      if (!track || !el) return;
+      const maxScroll = Math.max(0, rail.offsetWidth - track.clientWidth);
+      if (maxScroll <= 2) return;
+      const targetLeft = el.offsetLeft - (track.clientWidth - el.offsetWidth) / 2;
+      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      virtualScrollLeft = clamped;
+      track.scrollTo({ left: clamped, behavior: 'smooth' });
+    }
+
+    track?.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      if (!pointerInside && track) {
+        virtualScrollLeft = track.scrollLeft;
+      }
+      pointerInside = true;
+      pointerClientX = e.clientX;
+      schedule();
     });
+
+    track?.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      pointerInside = false;
+      pointerClientX = null;
+      schedule();
+    });
+
+    books.forEach((el, idx) => {
+      el.addEventListener('click', () => {
+        updateActivePreview(idx);
+        centerBookInTrack(el);
+        bounces[idx].v = 7;
+        schedule();
+      });
+
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' && idx + 1 < books.length) {
+          e.preventDefault();
+          books[idx + 1].focus();
+          updateActivePreview(idx + 1);
+          centerBookInTrack(books[idx + 1]);
+          bounces[idx + 1].v = 7;
+          schedule();
+        } else if (e.key === 'ArrowLeft' && idx > 0) {
+          e.preventDefault();
+          books[idx - 1].focus();
+          updateActivePreview(idx - 1);
+          centerBookInTrack(books[idx - 1]);
+          bounces[idx - 1].v = 7;
+          schedule();
+        }
+      });
+    });
+
+    prevBtn?.addEventListener('click', () => {
+      const nextIdx = Math.max(0, activeIdx - 1);
+      updateActivePreview(nextIdx);
+      centerBookInTrack(books[nextIdx]);
+      bounces[nextIdx].v = 7;
+      schedule();
+    });
+
+    nextBtn?.addEventListener('click', () => {
+      const nextIdx = Math.min(books.length - 1, activeIdx + 1);
+      updateActivePreview(nextIdx);
+      centerBookInTrack(books[nextIdx]);
+      bounces[nextIdx].v = 7;
+      schedule();
+    });
+
+    requestAnimationFrame(() => schedule());
+    window.addEventListener('resize', () => schedule());
   })();
 </script>
