@@ -18,6 +18,7 @@ export interface SiteConfig {
   modules: {
     latest: boolean;
     featured: boolean;
+    nearby?: boolean;
     music: boolean;
     topics: boolean;
     bookshelf: boolean;
@@ -112,8 +113,24 @@ export function getBookshelf(): BookItem[] {
   return data.books ?? [];
 }
 
+export interface PhotoItem {
+  src: string;
+  date: string;
+  location?: string;
+  caption: string;
+}
+
+export interface PhotosConfig {
+  subtitle?: string;
+  photos: PhotoItem[];
+}
+
 export function getMusicConfig(): MusicConfig {
   return readYaml<MusicConfig>('music.yaml');
+}
+
+export function getPhotosConfig(): PhotosConfig {
+  return readYaml<PhotosConfig>('photos.yaml');
 }
 
 export function countChars(text: string): number {

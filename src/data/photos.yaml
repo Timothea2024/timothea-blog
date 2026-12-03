@@ -1,0 +1,23 @@
+# 03 身边的「附近」照片胶片墙配置
+# 更换成你的真实照片：
+# 1) 把照片放进 public/images/nearby/（支持 .jpg / .png / .webp）
+# 2) 在下方填入 src、date、location（可选）和一句短注 caption，然后双击「一键发布.command」即可
+subtitle: 慢下来，看看眼前的树、光和街道。
+
+photos:
+  - src: /images/nearby/nearby-1.svg
+    date: "2026.11.24"
+    location: 傍晚散步
+    caption: 绕着小区外走完一圈，晚风刚好，抬头看见楼下的树。
+  - src: /images/nearby/nearby-2.svg
+    date: "2026.11.26"
+    location: 书桌一角
+    caption: 手边放一个纸质笔记本，写得不多，但脑子定下来了。
+  - src: /images/nearby/nearby-3.svg
+    date: "2026.11.18"
+    location: 巷口小店
+    caption: 习以为常的便利背后，都是一个具体的人在用心撑着。
+  - src: /images/nearby/nearby-4.svg
+    date: "2026.11.09"
+    location: 秋日午后
+    caption: 不带目的走一段不导航的路，把经验和概念重新对一下。

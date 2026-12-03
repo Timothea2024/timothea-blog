@@ -1,13 +1,13 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SectionHeader from '../components/SectionHeader.astro';
-import VinylWall from '../components/VinylWall.astro';
+import NearbyFilmstrip from '../components/NearbyFilmstrip.astro';
 import Bookshelf from '../components/Bookshelf.astro';
 import ContactGrid from '../components/ContactGrid.astro';
 import {
   getSiteConfig,
   getBookshelf,
-  getMusicConfig,
+  getPhotosConfig,
   getAllUnifiedPosts,
   formatDate,
   formatShortDate,
@@ -16,7 +16,7 @@ import {
 
 const site = getSiteConfig();
 const books = getBookshelf();
-const music = getMusicConfig();
+const photosConfig = getPhotosConfig();
 const {
   allPosts,
   weeklyPosts,
@@ -30,9 +30,12 @@ const {
 const latestFive = allPosts.slice(0, 5);
 const topicCounts: Record<string, number> = {
   weekly: weeklyPosts.length,
-  随笔观察: essayPosts.filter((p) => p.category === '随笔观察').length,
-  阅读与人: essayPosts.filter((p) => p.category === '阅读与人').length,
 };
+for (const topic of site.topics) {
+  if (topic.key !== 'weekly') {
+    topicCounts[topic.key] = essayPosts.filter((p) => p.category === topic.key).length;
+  }
+}
 ---
 
 <BaseLayout>
@@ -181,16 +184,11 @@ const topicCounts: Record<string, number> = {
       </section>
     )}
 
-    <!-- 03 循环播放中（唱片墙） -->
-    {site.modules.music && music.records.length > 0 && (
-      <section aria-label="循环播放中">
-        <SectionHeader
-          number="03"
-          title="循环播放中"
-          moreHref={music.stationUrl}
-          moreLabel={music.stationLabel}
-        />
-        <VinylWall music={music} />
+    <!-- 03 身边的附近（照片胶片墙） -->
+    {site.modules.nearby !== false && photosConfig.photos.length > 0 && (
+      <section aria-label="身边的附近">
+        <SectionHeader number="03" title="身边的附近" />
+        <NearbyFilmstrip photos={photosConfig.photos} subtitle={photosConfig.subtitle} />
       </section>
     )}
 
@@ -198,7 +196,7 @@ const topicCounts: Record<string, number> = {
     {site.modules.topics && (
       <section aria-label="专栏">
         <SectionHeader number="04" title="专栏" moreHref="/essays/" moreLabel="浏览随笔" />
-        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           {site.topics.map((topic) => (
             <a
               href={topic.href}

@@ -1,0 +1,194 @@
+---
+import type { PhotoItem } from '../lib/site';
+
+interface Props {
+  photos: PhotoItem[];
+  subtitle?: string;
+}
+
+const { photos, subtitle } = Astro.props;
+const photosJson = JSON.stringify(photos);
+---
+
+<div class="nearby-filmstrip" data-filmstrip-root>
+  {subtitle && (
+    <p class="mb-3.5 text-xs text-[var(--text-faint)]">{subtitle}</p>
+  )}
+
+  <!-- 横向胶片明信片滚动墙 -->
+  <div class="flex gap-4 overflow-x-auto pb-3 pt-1 no-scrollbar snap-x">
+    {photos.map((photo, idx) => (
+      <button
+        type="button"
+        data-film-item={idx}
+        aria-label={`查看大图：${photo.caption}`}
+        class="group relative flex-none w-[232px] cursor-pointer snap-start rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-2.5 text-left shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-sm focus:outline-none"
+      >
+        <!-- 顶部胶片帧编号 -->
+        <div class="mb-2 flex items-center justify-between font-mono-num text-[10px] text-[var(--text-faint)]">
+          <span>FRAME {String(idx + 1).padStart(2, '0')}</span>
+          <span>{photo.date}</span>
+        </div>
+
+        <!-- 4:3 照片画面 -->
+        <div class="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-[var(--border)]/80 bg-[var(--bg-subtle)]">
+          <img
+            src={photo.src}
+            alt={photo.caption}
+            loading="lazy"
+            class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          />
+          {photo.location && (
+            <span class="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-0.5 text-[10px] text-white/95 backdrop-blur-xs">
+              {photo.location}
+            </span>
+          )}
+        </div>
+
+        <!-- 底部一句短注 -->
+        <p class="mt-2.5 line-clamp-2 min-h-[34px] text-xs leading-relaxed text-[var(--text-muted)] group-hover:text-[var(--text)] transition-colors">
+          {photo.caption}
+        </p>
+      </button>
+    ))}
+  </div>
+
+  <!-- 点击看大图 Lightbox 弹窗 -->
+  <div
+    data-film-lightbox
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-label="照片大图预览"
+  >
+    <div class="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-[#1a1917] text-[#f3efe6] shadow-2xl">
+      <!-- 顶部信息与关闭 -->
+      <div class="flex items-center justify-between border-b border-white/10 px-4 py-3 text-xs">
+        <div class="flex items-center gap-2 font-mono-num text-white/65">
+          <span data-lb-frame>01 / 04</span>
+          <span>·</span>
+          <span data-lb-date></span>
+          <span data-lb-loc-wrap class="hidden">
+            <span>·</span>
+            <span data-lb-loc class="font-sans text-white/80"></span>
+          </span>
+        </div>
+        <button
+          type="button"
+          data-lb-close
+          aria-label="关闭预览"
+          class="cursor-pointer rounded-lg p-1 text-white/65 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 大图画面 + 左右切换 -->
+      <div class="relative flex max-h-[68vh] items-center justify-center bg-black/40">
+        <img
+          data-lb-img
+          src=""
+          alt=""
+          class="max-h-[68vh] w-auto max-w-full object-contain"
+        />
+        <button
+          type="button"
+          data-lb-prev
+          aria-label="上一张"
+          class="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white/85 backdrop-blur-xs transition-colors hover:bg-black/75 hover:text-white"
+        >
+          ←
+        </button>
+        <button
+          type="button"
+          data-lb-next
+          aria-label="下一张"
+          class="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white/85 backdrop-blur-xs transition-colors hover:bg-black/75 hover:text-white"
+        >
+          →
+        </button>
+      </div>
+
+      <!-- 底部完整短注 -->
+      <div class="border-t border-white/10 px-5 py-3.5">
+        <p data-lb-caption class="text-sm leading-relaxed text-white/90"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script is:inline define:vars={{ photosJson }}>
+  (() => {
+    const photos = JSON.parse(photosJson || '[]');
+    const root = document.querySelector('[data-filmstrip-root]');
+    if (!root || !photos.length) return;
+
+    const items = Array.from(root.querySelectorAll('[data-film-item]'));
+    const lightbox = root.querySelector('[data-film-lightbox]');
+    const imgEl = root.querySelector('[data-lb-img]');
+    const frameEl = root.querySelector('[data-lb-frame]');
+    const dateEl = root.querySelector('[data-lb-date]');
+    const locWrap = root.querySelector('[data-lb-loc-wrap]');
+    const locEl = root.querySelector('[data-lb-loc]');
+    const captionEl = root.querySelector('[data-lb-caption]');
+    const closeBtn = root.querySelector('[data-lb-close]');
+    const prevBtn = root.querySelector('[data-lb-prev]');
+    const nextBtn = root.querySelector('[data-lb-next]');
+
+    let currentIdx = 0;
+
+    function showPhoto(idx) {
+      currentIdx = (idx + photos.length) % photos.length;
+      const p = photos[currentIdx];
+      if (imgEl) {
+        imgEl.src = p.src;
+        imgEl.alt = p.caption || '';
+      }
+      if (frameEl) {
+        frameEl.textContent = `${String(currentIdx + 1).padStart(2, '0')} / ${String(photos.length).padStart(2, '0')}`;
+      }
+      if (dateEl) dateEl.textContent = p.date || '';
+      if (p.location && locEl && locWrap) {
+        locEl.textContent = p.location;
+        locWrap.classList.remove('hidden');
+      } else if (locWrap) {
+        locWrap.classList.add('hidden');
+      }
+      if (captionEl) captionEl.textContent = p.caption || '';
+    }
+
+    function openLightbox(idx) {
+      showPhoto(idx);
+      lightbox?.classList.remove('hidden');
+      lightbox?.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeLightbox() {
+      lightbox?.classList.add('hidden');
+      lightbox?.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    items.forEach((btn, idx) => {
+      btn.addEventListener('click', () => openLightbox(idx));
+    });
+    closeBtn?.addEventListener('click', closeLightbox);
+    prevBtn?.addEventListener('click', () => showPhoto(currentIdx - 1));
+    nextBtn?.addEventListener('click', () => showPhoto(currentIdx + 1));
+
+    lightbox?.addEventListener('click', (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (!lightbox || lightbox.classList.contains('hidden')) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft') showPhoto(currentIdx - 1);
+      if (e.key === 'ArrowRight') showPhoto(currentIdx + 1);
+    });
+  })();
+</script>

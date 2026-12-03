@@ -18,7 +18,8 @@ hero:
 modules:
   latest: true       # 01 最新
   featured: true     # 02 精选
-  music: true        # 03 循环播放中
+  nearby: true       # 03 身边的附近（照片胶片墙）
+  music: false       # 唱片唱机（需要时可设为 true）
   topics: true       # 04 专栏
   bookshelf: true    # 05 珍藏书架
   contact: true      # 底部联系卡片
@@ -63,7 +64,5 @@ nav:
     href: /weekly/
   - label: 随笔
     href: /essays/
-  - label: 唱片
-    href: /music/
   - label: 关于
     href: /about/
