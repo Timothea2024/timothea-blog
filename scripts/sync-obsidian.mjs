@@ -519,29 +519,62 @@ function syncFlomoEssays() {
   console.log(`[完成] 已从 Flomo 同步 ${count} 篇带 #公开 标签的随笔`);
 }
 
-function hasJpegPrivacyMetadata(buf) {
-  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return false;
-  let i = 2;
-  while (i + 4 <= buf.length) {
-    if (buf[i] !== 0xff) break;
-    const marker = buf[i + 1];
-    if (marker === 0xda || marker === 0xd9) break;
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
-      i += 2;
-      continue;
-    }
-    const len = buf.readUInt16BE(i + 2);
-    // APP1 (EXIF/GPS/XMP), APP13 (IPTC), COM
-    if (marker === 0xe1 || marker === 0xed || marker === 0xfe) return true;
-    i += 2 + len;
-  }
-  return false;
+function buildMinimalOrientationApp1(orientation) {
+  // Minimal big-endian TIFF EXIF APP1 containing ONLY Orientation tag (0x0112), zero GPS/camera data
+  const buf = Buffer.alloc(36);
+  buf[0] = 0xff;
+  buf[1] = 0xe1;
+  buf.writeUInt16BE(34, 2); // segment length (32 payload + 2 length bytes)
+  buf.write('Exif\0\0', 4, 'ascii');
+  buf.write('MM', 10, 'ascii');
+  buf.writeUInt16BE(42, 12);
+  buf.writeUInt32BE(8, 14); // IFD0 offset
+  buf.writeUInt16BE(1, 18); // 1 entry
+  buf.writeUInt16BE(0x0112, 20); // Orientation tag
+  buf.writeUInt16BE(3, 22); // SHORT
+  buf.writeUInt32BE(1, 24); // count 1
+  buf.writeUInt16BE(orientation, 26);
+  buf.writeUInt16BE(0, 28);
+  buf.writeUInt32BE(0, 30); // next IFD offset = 0
+  return buf;
 }
 
-function stripJpegPrivacyMetadata(buf) {
-  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return buf;
-  const chunks = [Buffer.from([0xff, 0xd8])];
+function parseExifOrientation(payload) {
+  if (payload.length < 14 || payload.subarray(0, 6).toString('ascii') !== 'Exif\0\0') {
+    return 1;
+  }
+  const tiff = payload.subarray(6);
+  const endian = tiff.subarray(0, 2).toString('ascii');
+  const isBE = endian === 'MM';
+  if (!isBE && endian !== 'II') return 1;
+  const readU16 = (off) => (isBE ? tiff.readUInt16BE(off) : tiff.readUInt16LE(off));
+  const readU32 = (off) => (isBE ? tiff.readUInt32BE(off) : tiff.readUInt32LE(off));
+  const ifd0 = readU32(4);
+  if (ifd0 + 2 > tiff.length) return 1;
+  const count = readU16(ifd0);
+  for (let idx = 0; idx < count; idx++) {
+    const off = ifd0 + 2 + idx * 12;
+    if (off + 12 > tiff.length) break;
+    const tag = readU16(off);
+    const typ = readU16(off + 2);
+    const cnt = readU32(off + 4);
+    if (tag === 0x0112 && typ === 3 && cnt === 1) {
+      const val = readU16(off + 8);
+      if (val >= 1 && val <= 8) return val;
+    }
+  }
+  return 1;
+}
+
+function stripJpegPrivacyLossless(buf) {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) {
+    return { out: buf, changed: false };
+  }
+  const chunks = [];
   let i = 2;
+  let orientation = 1;
+  let changed = false;
+
   while (i < buf.length) {
     if (buf[i] !== 0xff) {
       chunks.push(buf.subarray(i));
@@ -549,6 +582,7 @@ function stripJpegPrivacyMetadata(buf) {
     }
     const marker = buf[i + 1];
     if (marker === 0xda) {
+      // SOS: copy all image scan data verbatim without touching a single pixel
       chunks.push(buf.subarray(i));
       break;
     }
@@ -567,12 +601,32 @@ function stripJpegPrivacyMetadata(buf) {
     }
     const len = buf.readUInt16BE(i + 2);
     const segEnd = i + 2 + len;
-    if (marker !== 0xe1 && marker !== 0xed && marker !== 0xfe) {
+    const payload = buf.subarray(i + 4, segEnd);
+
+    if (marker === 0xe1) {
+      if (payload.subarray(0, 6).toString('ascii') === 'Exif\0\0') {
+        orientation = parseExifOrientation(payload);
+        if (payload.length > 36) changed = true;
+      } else {
+        // Drop XMP / other APP1 metadata
+        changed = true;
+      }
+    } else if (marker === 0xed || marker === 0xfe) {
+      // Drop IPTC (APP13) and COM segments
+      changed = true;
+    } else {
       chunks.push(buf.subarray(i, segEnd));
     }
     i = segEnd;
   }
-  return Buffer.concat(chunks);
+
+  if (!changed) return { out: buf, changed: false };
+
+  const headerParts = [Buffer.from([0xff, 0xd8])];
+  if (orientation !== 1) {
+    headerParts.push(buildMinimalOrientationApp1(orientation));
+  }
+  return { out: Buffer.concat([...headerParts, ...chunks]), changed: true };
 }
 
 function sanitizePublicImages() {
@@ -580,7 +634,6 @@ function sanitizePublicImages() {
     path.join(PROJECT_ROOT, 'public/images/nearby'),
     path.join(PROJECT_ROOT, 'public/images/weekly'),
   ];
-  const hasSips = fs.existsSync('/usr/bin/sips');
   let cleanedCount = 0;
 
   function walk(dir) {
@@ -593,34 +646,15 @@ function sanitizePublicImages() {
         continue;
       }
       const ext = path.extname(entry.name).toLowerCase();
-      if (!['.jpg', '.jpeg', '.heic', '.heif'].includes(ext)) continue;
+      if (ext !== '.jpg' && ext !== '.jpeg') continue;
 
       const stat = fs.statSync(full);
-      const origAtime = stat.atime;
-      const origMtime = stat.mtime;
-      let targetPath = full;
-
-      // 自动把 iPhone .heic 转为 .jpg
-      if ((ext === '.heic' || ext === '.heif') && hasSips) {
-        const jpgPath = full.replace(/\.(heic|heif)$/i, '.jpg');
-        execFileSync('/usr/bin/sips', ['-Z', '1800', '-s', 'format', 'jpeg', '-s', 'formatOptions', '84', full, '--out', jpgPath], { stdio: 'ignore' });
-        fs.unlinkSync(full);
-        targetPath = jpgPath;
-      }
-
-      const raw = fs.readFileSync(targetPath);
-      const hasMeta = hasJpegPrivacyMetadata(raw);
-      const oversized = raw.length > 1_200_000;
-
-      if (hasMeta || oversized) {
-        if (hasSips) {
-          // 先用 sips 固化旋转方向并限制最长边 1800px，避免清除 EXIF 后竖图倒转
-          execFileSync('/usr/bin/sips', ['-Z', '1800', '-s', 'format', 'jpeg', '-s', 'formatOptions', '84', targetPath], { stdio: 'ignore' });
-        }
-        const baked = fs.readFileSync(targetPath);
-        const stripped = stripJpegPrivacyMetadata(baked);
-        fs.writeFileSync(targetPath, stripped);
-        fs.utimesSync(targetPath, origAtime, origMtime);
+      const raw = fs.readFileSync(full);
+      // 无损剥离 GPS/EXIF/XMP/IPTC 隐私信息，绝不重新编码像素（保留原色域、HDR 与竖图方向）
+      const { out, changed } = stripJpegPrivacyLossless(raw);
+      if (changed) {
+        fs.writeFileSync(full, out);
+        fs.utimesSync(full, stat.atime, stat.mtime);
         cleanedCount += 1;
       }
     }
@@ -628,7 +662,7 @@ function sanitizePublicImages() {
 
   for (const d of dirs) walk(d);
   if (cleanedCount > 0) {
-    console.log(`[隐私安全] 已自动清除 ${cleanedCount} 张图片的 GPS/EXIF 定位信息并优化体积`);
+    console.log(`[隐私安全] 已无损清除 ${cleanedCount} 张图片的 GPS/EXIF 定位信息（不改像素）`);
   } else {
     console.log('[隐私安全] 已检查所有公开图片，均无 GPS/EXIF 定位残留 ✓');
   }
