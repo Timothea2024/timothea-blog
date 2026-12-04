@@ -978,9 +978,15 @@ async function sanitizePublicImages() {
   }
 }
 
+function writeBuildVersion() {
+  const versionPath = path.join(PROJECT_ROOT, 'public/build-version.txt');
+  fs.writeFileSync(versionPath, `${Date.now()}\n`, 'utf8');
+}
+
 syncWeekly();
 syncEssays();
 syncFlomoEssays();
 syncBookshelf();
 await syncNearbyPhotosMetaAndThumbs();
 await sanitizePublicImages();
+writeBuildVersion();
