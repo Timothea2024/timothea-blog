@@ -40,8 +40,18 @@ function parseFrontmatter(raw) {
   }
 }
 
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&#(\d+);/g, (_, num) => String.fromCodePoint(Number(num)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&');
+}
+
 function cleanBody(body, volSlug) {
-  let text = body.replace(/\u00a0/g, ' ').replace(/\r\n/g, '\n');
+  let text = decodeHtmlEntities(body.replace(/\u00a0/g, ' ').replace(/\r\n/g, '\n'));
 
   // 1. 截断内部附注（如 Vol.09 末尾的“本期取材与缺口（内部附注，发布前删除）”）
   text = text.replace(/\n---\s*\n+##\s*本期取材与缺口[\s\S]*$/m, '');
