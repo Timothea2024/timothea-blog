@@ -186,55 +186,76 @@ function formatDateValue(val) {
   return match ? match[0] : null;
 }
 
+function isWeeklyNote(file, data) {
+  return Boolean(
+    data['期数'] ||
+      String(data['分类'] || '').trim() === '这世界周刊' ||
+      /《这世界周刊》|Vol\.\d+/i.test(file)
+  );
+}
+
 function syncWeekly() {
-  if (!fs.existsSync(WEEKLY_SRC)) {
+  // 同时兼容旧子目录「笔记/Ref/周刊」与 FLO.W 扁平目录「笔记/Ref」
+  const weeklyDirs = [WEEKLY_SRC, path.join(VAULT_PATH, '笔记/Ref')].filter((d) =>
+    fs.existsSync(d)
+  );
+  if (weeklyDirs.length === 0) {
     console.log(`[跳过] 未找到 Obsidian 周刊目录: ${WEEKLY_SRC}`);
     return;
   }
 
   fs.mkdirSync(WEEKLY_OUT, { recursive: true });
-  const files = fs.readdirSync(WEEKLY_SRC).filter((f) => f.endsWith('.md'));
   const activeSlugs = new Set();
+  const seenVols = new Set();
   let count = 0;
 
-  for (const file of files) {
-    const fullPath = path.join(WEEKLY_SRC, file);
-    const raw = fs.readFileSync(fullPath, 'utf8');
-    const { data, body } = parseFrontmatter(raw);
+  for (const dir of weeklyDirs) {
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md'));
 
-    if (data['状态'] !== '已发布') continue;
+    for (const file of files) {
+      const fullPath = path.join(dir, file);
+      const raw = fs.readFileSync(fullPath, 'utf8');
+      const { data, body } = parseFrontmatter(raw);
 
-    const vol = String(data['期数'] || '').trim() || (file.match(/Vol\.\d+/i)?.[0] ?? '');
-    if (!vol) continue;
+      if (dir !== WEEKLY_SRC && !isWeeklyNote(file, data)) continue;
 
-    const slug = vol.toLowerCase().replace('.', '-');
-    const title = extractTitle(file, body, vol);
-    const stat = fs.statSync(fullPath);
-    const date =
-      formatDateValue(data['发布日期']) ||
-      formatDateValue(data['润色日期']) ||
-      formatDateValue(data['生成日期']) ||
-      DATE_OVERRIDES[vol] ||
-      stat.mtime.toISOString().slice(0, 10);
+      const isPublished =
+        data['状态'] === '已发布' || data['公开'] === true || data['公开'] === 'true';
+      if (!isPublished) continue;
 
-    const cleanedBody = cleanBody(body, slug);
-    const summary = data['摘要']
-      ? String(data['摘要']).trim()
-      : extractSummary(cleanedBody, title);
+      const vol = String(data['期数'] || '').trim() || (file.match(/Vol\.\d+/i)?.[0] ?? '');
+      if (!vol || seenVols.has(vol)) continue;
+      seenVols.add(vol);
 
-    const frontmatter = {
-      vol,
-      title,
-      date,
-      summary,
-      ...(data['栏目数量'] ? { meta: String(data['栏目数量']).trim() } : {}),
-      featured: Boolean(data['精选'] ?? DEFAULT_FEATURED.has(vol)),
-    };
+      const slug = vol.toLowerCase().replace('.', '-');
+      const title = extractTitle(file, body, vol);
+      const stat = fs.statSync(fullPath);
+      const date =
+        formatDateValue(data['发布日期']) ||
+        formatDateValue(data['润色日期']) ||
+        formatDateValue(data['生成日期']) ||
+        DATE_OVERRIDES[vol] ||
+        stat.mtime.toISOString().slice(0, 10);
 
-    const output = `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trim()}\n---\n\n${cleanedBody}`;
-    fs.writeFileSync(path.join(WEEKLY_OUT, `${slug}.md`), output, 'utf8');
-    activeSlugs.add(`${slug}.md`);
-    count += 1;
+      const cleanedBody = cleanBody(body, slug);
+      const summary = data['摘要']
+        ? String(data['摘要']).trim()
+        : extractSummary(cleanedBody, title);
+
+      const frontmatter = {
+        vol,
+        title,
+        date,
+        summary,
+        ...(data['栏目数量'] ? { meta: String(data['栏目数量']).trim() } : {}),
+        featured: Boolean(data['精选'] ?? DEFAULT_FEATURED.has(vol)),
+      };
+
+      const output = `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trim()}\n---\n\n${cleanedBody}`;
+      fs.writeFileSync(path.join(WEEKLY_OUT, `${slug}.md`), output, 'utf8');
+      activeSlugs.add(`${slug}.md`);
+      count += 1;
+    }
   }
 
   // 若 Obsidian 中某期周刊被撤回（不再是「已发布」），自动清理对应的静态文件
@@ -269,6 +290,9 @@ function syncEssays() {
       const fullPath = path.join(dir, file);
       const raw = fs.readFileSync(fullPath, 'utf8');
       const { data, body } = parseFrontmatter(raw);
+
+      // 跳过周刊笔记（已由 syncWeekly 统一归入 src/content/weekly/，避免误算进随笔）
+      if (isWeeklyNote(file, data)) continue;
 
       // 仅同步显式标记 `公开: true` 的笔记，防止私人日记或个人档案误发
       const isPublic = data['公开'] === true || data['公开'] === 'true';
